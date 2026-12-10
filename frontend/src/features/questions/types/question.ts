@@ -22,6 +22,14 @@ export interface InterviewQuestionListItem {
   createdAt: string;
 }
 
+export interface QuestionPageResponse {
+  items: InterviewQuestionListItem[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
 export interface InterviewQuestionDetail {
   id: number;
   question: string;

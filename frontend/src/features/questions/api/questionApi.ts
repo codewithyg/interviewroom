@@ -1,6 +1,7 @@
 import type {
   InterviewQuestionListItem,
   InterviewQuestionDetail,
+  QuestionPageResponse,
   QuestionCreateRequest,
   QuestionUpdateRequest,
 } from '../types/question';
@@ -8,6 +9,30 @@ import type { QuestionSearchCondition } from '../types/questionSearch';
 import { buildQuestionSearchParams } from '../utils/questionSearch';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1';
+
+type RawQuestionListItem = Omit<InterviewQuestionListItem, 'createdAt'> & {
+  createdAt?: string;
+  createAt?: string;
+};
+
+interface RawQuestionPageResponse {
+  items: RawQuestionListItem[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+function mapQuestionListItem(item: RawQuestionListItem): InterviewQuestionListItem {
+  return {
+    id: item.id,
+    question: item.question,
+    category: item.category,
+    difficulty: item.difficulty,
+    questionType: item.questionType,
+    createdAt: item.createdAt ?? item.createAt ?? '',
+  };
+}
 
 /**
  * API 에러 처리를 위한 헬퍼 함수
@@ -52,7 +77,36 @@ export async function getQuestions(condition?: QuestionSearchCondition): Promise
       'Content-Type': 'application/json',
     },
   });
-  return handleResponse<InterviewQuestionListItem[]>(response);
+  const items = await handleResponse<RawQuestionListItem[]>(response);
+  return items.map(mapQuestionListItem);
+}
+
+/**
+ * 1-1. 질문 목록 페이징 조회 (GET /questions/page)
+ */
+export async function getQuestionsPage(
+  condition?: QuestionSearchCondition,
+  page = 0,
+  size = 10,
+  signal?: AbortSignal
+): Promise<QuestionPageResponse> {
+  const params = condition ? buildQuestionSearchParams(condition) : new URLSearchParams();
+  params.set('page', String(page));
+  params.set('size', String(size));
+
+  const response = await fetch(`${BASE_URL}/questions/page?${params.toString()}`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    signal,
+  });
+
+  const data = await handleResponse<RawQuestionPageResponse>(response);
+  return {
+    ...data,
+    items: data.items.map(mapQuestionListItem),
+  };
 }
 
 /**

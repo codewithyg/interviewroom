@@ -10,6 +10,8 @@ import com.interviewroom.question.exception.QuestionNotFoundException;
 import com.interviewroom.question.repository.InterviewQuestionRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 
@@ -49,6 +51,13 @@ public class QuestionService {
     public QuestionDetailResponse getQuestion(Long questionId) {
         InterviewQuestion interviewQuestion = findQuestionById(questionId);
         return new QuestionDetailResponse(interviewQuestion);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<QuestionListResponse> getQuestions(
+            QuestionSearchCondition condition, Pageable pageable) {
+        return interviewQuestionRepository.search(condition, pageable)
+                .map(QuestionListResponse::new);
     }
 
     @Transactional

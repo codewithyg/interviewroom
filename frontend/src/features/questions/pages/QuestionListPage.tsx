@@ -1,97 +1,103 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
-import { Plus, HelpCircle, AlertCircle, SearchX } from 'lucide-react';
-import type { QuestionsContextType } from '../../../app/App';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Plus, HelpCircle, AlertCircle, SearchX, ChevronLeft, ChevronRight } from 'lucide-react';
 import { QuestionTable } from '../components/QuestionTable';
 import { QuestionSearchFilter } from '../components/QuestionSearchFilter';
-import type { InterviewQuestionListItem } from '../types/question';
+import type { QuestionPageResponse } from '../types/question';
 import type { QuestionSearchCondition } from '../types/questionSearch';
-import { getQuestions } from '../api/questionApi';
+import { getQuestionsPage } from '../api/questionApi';
+
+const DEFAULT_PAGE_SIZE = 10;
+
+const EMPTY_SEARCH_CONDITION: QuestionSearchCondition = {
+  keyword: '',
+  category: '',
+  difficulty: '',
+  questionType: '',
+};
 
 export const QuestionListPage: React.FC = () => {
-  const { questions, isLoading, error, refreshQuestions } = useOutletContext<QuestionsContextType>();
+  const [appliedCondition, setAppliedCondition] = useState<QuestionSearchCondition>(EMPTY_SEARCH_CONDITION);
+  const [currentPage, setCurrentPage] = useState<number>(0);
+  const [pageData, setPageData] = useState<QuestionPageResponse | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [error, setError] = useState<Error | null>(null);
+  const [filterResetKey, setFilterResetKey] = useState<number>(0);
 
-  // 검색 조건 상태
-  const [searchCondition, setSearchCondition] = useState<QuestionSearchCondition>({
-    keyword: '',
-    category: '',
-    difficulty: '',
-    questionType: '',
-  });
+  const latestRequestIdRef = useRef<number>(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
-  // 검색 버튼 클릭 여부 (필터 활성화 여부)
-  const [isFiltered, setIsFiltered] = useState<boolean>(false);
+  const fetchQuestionsPage = useCallback(async (condition: QuestionSearchCondition, page: number) => {
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
-  // 로컬 검색 결과 상태 및 로딩/에러 관리
-  const [filteredQuestions, setFilteredQuestions] = useState<InterviewQuestionListItem[]>([]);
-  const [searchLoading, setSearchLoading] = useState<boolean>(false);
-  const [searchError, setSearchError] = useState<Error | null>(null);
+    const requestId = ++latestRequestIdRef.current;
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const data = await getQuestionsPage(condition, page, DEFAULT_PAGE_SIZE, controller.signal);
+      if (requestId !== latestRequestIdRef.current) {
+        return;
+      }
+      setPageData(data);
+      setCurrentPage(data.page);
+    } catch (err) {
+      if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+        return;
+      }
+      if (requestId !== latestRequestIdRef.current) {
+        return;
+      }
+      setError(err instanceof Error ? err : new Error('질문 목록을 불러오는 중 오류가 발생했습니다.'));
+    } finally {
+      if (requestId === latestRequestIdRef.current) {
+        setIsLoading(false);
+      }
+    }
+  }, []);
 
   useEffect(() => {
-    refreshQuestions();
-  }, [refreshQuestions]);
+    void fetchQuestionsPage(EMPTY_SEARCH_CONDITION, 0);
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, [fetchQuestionsPage]);
 
-  const handleSearch = async (condition: QuestionSearchCondition) => {
-    setSearchCondition(condition);
-    setIsFiltered(true);
-    setSearchLoading(true);
-    setSearchError(null);
-    try {
-      const data = await getQuestions(condition);
-      setFilteredQuestions(data);
-    } catch (err) {
-      setSearchError(err instanceof Error ? err : new Error('검색 중 오류가 발생했습니다.'));
-    } finally {
-      setSearchLoading(false);
-    }
+  const handleSearch = (condition: QuestionSearchCondition) => {
+    setAppliedCondition(condition);
+    setCurrentPage(0);
+    void fetchQuestionsPage(condition, 0);
   };
 
   const handleReset = () => {
-    setSearchCondition({
-      keyword: '',
-      category: '',
-      difficulty: '',
-      questionType: '',
-    });
-    setIsFiltered(false);
-    setFilteredQuestions([]);
-    setSearchError(null);
+    setAppliedCondition(EMPTY_SEARCH_CONDITION);
+    setCurrentPage(0);
+    setFilterResetKey((prev) => prev + 1);
+    void fetchQuestionsPage(EMPTY_SEARCH_CONDITION, 0);
   };
 
-  const isAnyLoading = isLoading || searchLoading;
-  const currentError = error || searchError;
-  const displayedQuestions = isFiltered ? filteredQuestions : questions;
+  const handlePageChange = (nextPage: number) => {
+    if (nextPage < 0) return;
+    if (pageData && pageData.totalPages > 0 && nextPage >= pageData.totalPages) return;
+    setCurrentPage(nextPage);
+    void fetchQuestionsPage(appliedCondition, nextPage);
+  };
 
-  if (isAnyLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center py-24 space-y-4">
-        <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
-        <p className="text-zinc-400 text-xs font-mono uppercase tracking-wider">LOADING_QUESTIONS...</p>
-      </div>
-    );
-  }
-
-  if (currentError) {
-    return (
-      <div className="bg-red-950/10 border border-red-900/30 p-8 rounded-lg text-center max-w-lg mx-auto my-16 space-y-3">
-        <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
-        <p className="text-red-400 text-sm font-semibold">데이터를 불러오는 중 오류가 발생했습니다.</p>
-        <p className="text-zinc-500 text-xs font-mono whitespace-pre-wrap">{currentError.message}</p>
-        <button
-          onClick={() => {
-            if (isFiltered) {
-              handleSearch(searchCondition);
-            } else {
-              refreshQuestions();
-            }
-          }}
-          className="mt-2 inline-flex items-center justify-center px-4 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-mono rounded border border-zinc-700 transition-colors"
-        >
-          RETRY
-        </button>
-      </div>
-    );
-  }
+  const items = pageData?.items ?? [];
+  const totalElements = pageData?.totalElements ?? 0;
+  const totalPages = pageData?.totalPages ?? 0;
+  const displayPage = totalPages === 0 ? 1 : currentPage + 1;
+  const displayTotalPages = Math.max(totalPages, 1);
+  const isFirstPage = currentPage <= 0;
+  const isLastPage = totalPages === 0 || currentPage >= totalPages - 1;
+  const hasActiveFilter = Boolean(
+    appliedCondition.keyword.trim() ||
+    appliedCondition.category ||
+    appliedCondition.difficulty ||
+    appliedCondition.questionType
+  );
 
   return (
     <div className="space-y-6">
@@ -101,7 +107,11 @@ export const QuestionListPage: React.FC = () => {
           <h2 className="text-xl font-bold tracking-tight text-zinc-100 flex items-center gap-2">
             <span>Interview Questions</span>
             <span className="text-xs font-mono font-normal bg-zinc-900 border border-zinc-800 text-zinc-400 px-2 py-0.5 rounded-full">
-              {isFiltered ? `검색 결과 ${displayedQuestions.length}개 표시` : `총 ${questions.length}개 표시`}
+              {pageData === null && isLoading
+                ? '로딩 중...'
+                : hasActiveFilter
+                  ? `검색 결과 ${totalElements}건`
+                  : `총 ${totalElements}건`}
             </span>
           </h2>
           <p className="text-xs text-zinc-400 mt-1">
@@ -118,10 +128,31 @@ export const QuestionListPage: React.FC = () => {
       </div>
 
       {/* Search and Filter Panel */}
-      <QuestionSearchFilter onSearch={handleSearch} onReset={handleReset} />
+      <QuestionSearchFilter
+        key={filterResetKey}
+        onSearch={handleSearch}
+        onReset={handleReset}
+      />
 
-      {/* Main Table Content */}
-      {isFiltered && displayedQuestions.length === 0 ? (
+      {/* Main Content */}
+      {isLoading && !pageData ? (
+        <div className="flex flex-col items-center justify-center py-24 space-y-4">
+          <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+          <p className="text-zinc-400 text-xs font-mono uppercase tracking-wider">LOADING_QUESTIONS...</p>
+        </div>
+      ) : error ? (
+        <div className="bg-red-950/10 border border-red-900/30 p-8 rounded-lg text-center max-w-lg mx-auto my-12 space-y-3">
+          <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
+          <p className="text-red-400 text-sm font-semibold">데이터를 불러오는 중 오류가 발생했습니다.</p>
+          <p className="text-zinc-500 text-xs font-mono whitespace-pre-wrap">{error.message}</p>
+          <button
+            onClick={() => void fetchQuestionsPage(appliedCondition, currentPage)}
+            className="mt-2 inline-flex items-center justify-center px-4 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-mono rounded border border-zinc-700 transition-colors cursor-pointer"
+          >
+            RETRY
+          </button>
+        </div>
+      ) : hasActiveFilter && items.length === 0 ? (
         <div className="text-center py-16 bg-zinc-900/30 border border-zinc-800 border-dashed rounded-lg flex flex-col items-center justify-center space-y-3">
           <SearchX className="w-8 h-8 text-zinc-500" />
           <div className="space-y-1">
@@ -136,7 +167,48 @@ export const QuestionListPage: React.FC = () => {
           </button>
         </div>
       ) : (
-        <QuestionTable questions={displayedQuestions} />
+        <div className="space-y-4">
+          <div className={isLoading ? 'opacity-60 transition-opacity pointer-events-none' : 'transition-opacity'}>
+            <QuestionTable questions={items} />
+          </div>
+
+          {items.length > 0 && (
+            <div className="bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="text-xs font-mono text-zinc-400 flex items-center gap-2">
+                <span>전체 {totalElements}건</span>
+                <span className="text-zinc-700">|</span>
+                <span>{displayPage} / {displayTotalPages} 페이지</span>
+                {isLoading && (
+                  <span className="text-indigo-400 ml-2">LOADING...</span>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => handlePageChange(currentPage - 1)}
+                  disabled={isFirstPage || isLoading}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 bg-zinc-950 hover:bg-zinc-800 text-zinc-200 text-xs font-medium rounded border border-zinc-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span>이전</span>
+                </button>
+                <span className="px-2.5 py-1 bg-zinc-950 border border-zinc-800 rounded text-xs font-mono text-zinc-300">
+                  {displayPage} / {displayTotalPages}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handlePageChange(currentPage + 1)}
+                  disabled={isLastPage || isLoading}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 bg-zinc-950 hover:bg-zinc-800 text-zinc-200 text-xs font-medium rounded border border-zinc-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <span>다음</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       )}
 
       {/* Quick Tips or Guides */}
@@ -150,4 +222,3 @@ export const QuestionListPage: React.FC = () => {
     </div>
   );
 };
-
