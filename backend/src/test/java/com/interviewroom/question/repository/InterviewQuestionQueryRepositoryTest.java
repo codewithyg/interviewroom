@@ -10,9 +10,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.*;
 
@@ -292,5 +296,133 @@ class InterviewQuestionQueryRepositoryTest {
         assertThat(result)
                 .extracting(InterviewQuestion::getDifficulty)
                 .containsOnly(Difficulty.NORMAL);
+    }
+
+    @Test
+    @DisplayName("복합 검색 조건을 적용하면 페이지별 결과와 전체 건수가 일치한다.")
+    void searchPageWithCombinedFilters() {
+        // given
+        InterviewQuestion answerMatch = new InterviewQuestion(
+                "의존성 주입을 사용하는 이유는 무엇인가요?",
+                "DI는 의존성을 외부에서 주입하는 방식입니다.",
+                Category.SPRING,
+                Difficulty.NORMAL,
+                QuestionType.EXPECTED
+        );
+        InterviewQuestion questionMatch = new InterviewQuestion(
+                "DI의 장점은 무엇인가요?",
+                "객체 간 결합도를 낮출 수 있습니다.",
+                Category.SPRING,
+                Difficulty.NORMAL,
+                QuestionType.EXPECTED
+        );
+        InterviewQuestion excludedQuestion = new InterviewQuestion(
+                "DI를 적용한 자바 코드의 예를 들어보세요.",
+                "생성자로 의존성을 전달합니다.",
+                Category.JAVA,
+                Difficulty.NORMAL,
+                QuestionType.EXPECTED
+        );
+
+        interviewQuestionRepository.saveAll(List.of(answerMatch, questionMatch, excludedQuestion));
+        entityManager.flush();
+        entityManager.clear();
+
+        QuestionSearchCondition condition = new QuestionSearchCondition();
+        condition.setKeyword("DI");
+        condition.setCategory(Category.SPRING);
+        condition.setDifficulty(Difficulty.NORMAL);
+        condition.setQuestionType(QuestionType.EXPECTED);
+
+        // when
+        Page<InterviewQuestion> firstPage =
+                interviewQuestionRepository.search(condition, PageRequest.of(0, 2));
+        Page<InterviewQuestion> secondPage =
+                interviewQuestionRepository.search(condition, PageRequest.of(1, 2));
+
+        // then
+        assertThat(firstPage.getContent()).hasSize(2);
+        assertThat(secondPage.getContent()).hasSize(1);
+
+        List<Long> questionIds = Stream.concat(
+                        firstPage.getContent().stream(),
+                        secondPage.getContent().stream()
+                )
+                .map(InterviewQuestion::getId)
+                .toList();
+
+        assertThat(questionIds).containsExactlyInAnyOrder(
+                springQuestion.getId(), answerMatch.getId(), questionMatch.getId()
+        );
+
+        for (Page<InterviewQuestion> page : List.of(firstPage, secondPage)) {
+            assertThat(page.getTotalElements()).isEqualTo(3);
+            assertThat(page.getTotalPages()).isEqualTo(2);
+        }
+    }
+
+    @Test
+    @DisplayName("질문을 최신 등록순으로 조회하고, 등록 시각이 같으면 ID 내림차순으로 정렬한다.")
+    void searchPageOrdersByCreatedAtThenIdDesc() {
+        // given
+        LocalDateTime older = LocalDateTime.of(2026, 1, 1, 12, 0);
+        LocalDateTime newer = older.plusDays(1);
+
+        entityManager.createQuery("update InterviewQuestion q set q.createdAt = :createdAt")
+                .setParameter("createdAt", older)
+                .executeUpdate();
+        entityManager.createQuery("update InterviewQuestion q set q.createdAt = :createdAt where q.id in :ids")
+                .setParameter("createdAt", newer)
+                .setParameter("ids", List.of(javaQuestion.getId(), jpaQuestion.getId()))
+                .executeUpdate();
+        entityManager.clear();
+
+        QuestionSearchCondition condition = new QuestionSearchCondition();
+
+        // when
+        Page<InterviewQuestion> page =
+                interviewQuestionRepository.search(condition, PageRequest.of(0, 4));
+
+        // then
+        assertThat(page.getContent())
+                .extracting(InterviewQuestion::getId)
+                .containsExactly(
+                        jpaQuestion.getId(), javaQuestion.getId(), databaseQuestion.getId(), springQuestion.getId()
+                );
+    }
+
+    @Test
+    @DisplayName("검색 조건에 맞는 질문이 없으면 빈 목록과 전체 건수 0을 반환한다.")
+    void searchPageWithNoMatches() {
+        // given
+        QuestionSearchCondition condition = new QuestionSearchCondition();
+        condition.setKeyword("JPA");
+        condition.setCategory(Category.SPRING);
+
+        // when
+        Page<InterviewQuestion> page =
+                interviewQuestionRepository.search(condition, PageRequest.of(0, 2));
+
+        // then
+        assertThat(page.getContent()).isEmpty();
+        assertThat(page.getTotalElements()).isZero();
+        assertThat(page.getTotalPages()).isZero();
+    }
+
+    @Test
+    @DisplayName("마지막 페이지를 넘겨 요청하면 빈 목록을 반환하고 전체 건수와 페이지 수는 유지한다.")
+    void searchPageBeyondLastPageKeepsTotals() {
+        // given
+        QuestionSearchCondition condition = new QuestionSearchCondition();
+        condition.setDifficulty(Difficulty.NORMAL);
+        PageRequest beyondLastPage = PageRequest.of(2, 1);
+
+        // when
+        Page<InterviewQuestion> page = interviewQuestionRepository.search(condition, beyondLastPage);
+
+        // then
+        assertThat(page.getContent()).isEmpty();
+        assertThat(page.getTotalElements()).isEqualTo(2);
+        assertThat(page.getTotalPages()).isEqualTo(2);
     }
 }
