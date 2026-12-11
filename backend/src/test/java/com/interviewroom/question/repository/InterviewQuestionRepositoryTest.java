@@ -4,11 +4,10 @@ import com.interviewroom.question.domain.Category;
 import com.interviewroom.question.domain.Difficulty;
 import com.interviewroom.question.domain.InterviewQuestion;
 import com.interviewroom.question.domain.QuestionType;
-import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 
 import java.util.Optional;
 
