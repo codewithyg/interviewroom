@@ -5,7 +5,7 @@ import type {
   QuestionCreateRequest,
   QuestionUpdateRequest,
 } from '../types/question';
-import type { QuestionSearchCondition } from '../types/questionSearch';
+import type { QuestionSearchCondition, QuestionSort } from '../types/questionSearch';
 import { buildQuestionSearchParams } from '../utils/questionSearch';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1';
@@ -88,9 +88,13 @@ export async function getQuestionsPage(
   condition?: QuestionSearchCondition,
   page = 0,
   size = 10,
+  sort: QuestionSort = 'latest',
   signal?: AbortSignal
 ): Promise<QuestionPageResponse> {
-  const params = condition ? buildQuestionSearchParams(condition) : new URLSearchParams();
+  const params = condition ? buildQuestionSearchParams(condition, sort) : new URLSearchParams();
+  if (!params.has('sort')) {
+    params.set('sort', sort);
+  }
   params.set('page', String(page));
   params.set('size', String(size));
 
@@ -105,7 +109,7 @@ export async function getQuestionsPage(
   const data = await handleResponse<RawQuestionPageResponse>(response);
   return {
     ...data,
-    items: data.items.map(mapQuestionListItem),
+    items: (data.items ?? []).map(mapQuestionListItem),
   };
 }
 

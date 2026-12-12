@@ -1,5 +1,5 @@
 import type { InterviewQuestionListItem } from '../types/question';
-import type { QuestionSearchCondition } from '../types/questionSearch';
+import type { QuestionSearchCondition, QuestionSort } from '../types/questionSearch';
 
 /**
  * 질문 목록을 지정된 조건에 따라 임시로 필터링하는 헬퍼 함수
@@ -35,7 +35,10 @@ export function filterQuestions(
 /**
  * 검색 조건을 백엔드 API 쿼리 파라미터 규격(URLSearchParams)으로 변환하는 함수
  */
-export function buildQuestionSearchParams(condition: QuestionSearchCondition): URLSearchParams {
+export function buildQuestionSearchParams(
+  condition: QuestionSearchCondition,
+  sort?: QuestionSort
+): URLSearchParams {
   const params = new URLSearchParams();
   if (condition.keyword.trim()) {
     params.append('keyword', condition.keyword.trim());
@@ -48,6 +51,9 @@ export function buildQuestionSearchParams(condition: QuestionSearchCondition): U
   }
   if (condition.questionType) {
     params.append('questionType', condition.questionType);
+  }
+  if (sort) {
+    params.append('sort', sort);
   }
   return params;
 }
