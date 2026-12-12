@@ -39,7 +39,7 @@ public class QuestionController {
     }
 
     @GetMapping
-    public ResponseEntity<List<QuestionListResponse>> getQuestions(@ModelAttribute QuestionSearchCondition condition) {
+    public ResponseEntity<List<QuestionListResponse>> getQuestions(@Valid @ModelAttribute QuestionSearchCondition condition) {
         return ResponseEntity.ok(questionService.getQuestions(condition));
     }
 
@@ -63,7 +63,7 @@ public class QuestionController {
 
     @GetMapping("/page")
     public ResponseEntity<QuestionPageResponse> getQuestionsPage(
-            @ModelAttribute QuestionSearchCondition condition,
+            @Valid @ModelAttribute QuestionSearchCondition condition,
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "10") int size) {
 

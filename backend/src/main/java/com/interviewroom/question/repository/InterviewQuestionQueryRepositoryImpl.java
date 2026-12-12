@@ -2,19 +2,22 @@ package com.interviewroom.question.repository;
 
 import com.interviewroom.question.domain.InterviewQuestion;
 import com.interviewroom.question.dto.request.QuestionSearchCondition;
+import com.querydsl.core.BooleanBuilder;
+import com.querydsl.core.types.dsl.Expressions;
+import com.querydsl.jpa.impl.JPAQuery;
+import com.querydsl.jpa.impl.JPAQueryFactory;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import jakarta.persistence.TypedQuery;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.util.StringUtils;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
-public class InterviewQuestionQueryRepositoryImpl implements InterviewQuestionQueryRepository{
+import static com.interviewroom.question.domain.QInterviewQuestion.interviewQuestion;
+
+public class InterviewQuestionQueryRepositoryImpl implements InterviewQuestionQueryRepository {
 
     @PersistenceContext
     private EntityManager em;
@@ -28,62 +31,53 @@ public class InterviewQuestionQueryRepositoryImpl implements InterviewQuestionQu
     public Page<InterviewQuestion> search(
             QuestionSearchCondition condition, Pageable pageable) {
 
-        StringBuilder jpql = new StringBuilder(" from InterviewQuestion q");
-        Map<String, Object> parameters = new HashMap<>();
-        boolean hasWhere = false;
+        JPAQueryFactory queryFactory = new JPAQueryFactory(em);
+        BooleanBuilder filters = buildFilters(condition);
+        boolean oldestFirst = QuestionSearchCondition.OLDEST.equals(condition.getSort());
 
-        if (StringUtils.hasText(condition.getKeyword())) {
-            jpql.append(" where (lower(q.question) like lower(concat('%', :keyword, '%'))");
-            jpql.append(" or lower(q.answer) like lower(concat('%', :keyword, '%')))");
-            parameters.put("keyword", condition.getKeyword());
-            hasWhere = true;
-        }
-
-        if (condition.getCategory() != null) {
-            jpql.append(hasWhere ? " and" : " where");
-            jpql.append(" q.category = :category");
-            parameters.put("category", condition.getCategory());
-            hasWhere = true;
-        }
-
-        if (condition.getDifficulty() != null) {
-            jpql.append(hasWhere ? " and" : " where");
-            jpql.append(" q.difficulty = :difficulty");
-            parameters.put("difficulty", condition.getDifficulty());
-            hasWhere = true;
-        }
-
-        if (condition.getQuestionType() != null) {
-            jpql.append(hasWhere ? " and" : " where");
-            jpql.append(" q.questionType = :questionType");
-            parameters.put("questionType", condition.getQuestionType());
-        }
-
-        String fromAndWhere = jpql.toString();
-
-        TypedQuery<InterviewQuestion> contentQuery = em.createQuery(
-                "select q" + fromAndWhere + " order by q.createdAt desc, q.id desc",
-                InterviewQuestion.class
-        );
-        parameters.forEach(contentQuery::setParameter);
+        JPAQuery<InterviewQuestion> contentQuery = queryFactory.selectFrom(interviewQuestion)
+                .where(filters)
+                .orderBy(
+                        oldestFirst ? interviewQuestion.createdAt.asc() : interviewQuestion.createdAt.desc(),
+                        oldestFirst ? interviewQuestion.id.asc() : interviewQuestion.id.desc()
+                );
 
         if (pageable.isUnpaged()) {
-            return new PageImpl<>(contentQuery.getResultList());
+            return new PageImpl<>(contentQuery.fetch());
         }
 
         List<InterviewQuestion> content = contentQuery
-                .setFirstResult(Math.toIntExact(pageable.getOffset()))
-                .setMaxResults(pageable.getPageSize())
-                .getResultList();
+                .offset(Math.toIntExact(pageable.getOffset()))
+                .limit(pageable.getPageSize())
+                .fetch();
 
-        TypedQuery<Long> countQuery = em.createQuery(
-                "select count(q)" + fromAndWhere,
-                Long.class
-        );
-        parameters.forEach(countQuery::setParameter);
+        Long totalElements = queryFactory.select(interviewQuestion.count())
+                .from(interviewQuestion)
+                .where(filters)
+                .fetchOne();
 
-        long totalElements = countQuery.getSingleResult();
         return new PageImpl<>(content, pageable, totalElements);
     }
 
+    private BooleanBuilder buildFilters(QuestionSearchCondition condition) {
+        BooleanBuilder filters = new BooleanBuilder();
+
+        if (StringUtils.hasText(condition.getKeyword())) {
+            var pattern = Expressions.asString("%" + condition.getKeyword() + "%").lower();
+            // Preserve the original LIKE wildcard and escape behavior.
+            filters.and(Expressions.booleanTemplate("{0} like {1}", interviewQuestion.question.lower(), pattern)
+                    .or(Expressions.booleanTemplate("{0} like {1}", interviewQuestion.answer.lower(), pattern)));
+        }
+        if (condition.getCategory() != null) {
+            filters.and(interviewQuestion.category.eq(condition.getCategory()));
+        }
+        if (condition.getDifficulty() != null) {
+            filters.and(interviewQuestion.difficulty.eq(condition.getDifficulty()));
+        }
+        if (condition.getQuestionType() != null) {
+            filters.and(interviewQuestion.questionType.eq(condition.getQuestionType()));
+        }
+
+        return filters;
+    }
 }
