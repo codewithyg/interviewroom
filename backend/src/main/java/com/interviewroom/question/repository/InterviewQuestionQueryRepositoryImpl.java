@@ -77,6 +77,12 @@ public class InterviewQuestionQueryRepositoryImpl implements InterviewQuestionQu
         if (condition.getQuestionType() != null) {
             filters.and(interviewQuestion.questionType.eq(condition.getQuestionType()));
         }
+        if (condition.getFavorite() != null) {
+            filters.and(interviewQuestion.favorite.eq(condition.getFavorite()));
+        }
+        if (condition.getReviewStatus() != null) {
+            filters.and(interviewQuestion.reviewStatus.eq(condition.getReviewStatus()));
+        }
 
         return filters;
     }
