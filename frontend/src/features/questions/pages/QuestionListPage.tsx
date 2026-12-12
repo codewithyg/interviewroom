@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, HelpCircle, AlertCircle, SearchX, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, HelpCircle, AlertCircle, SearchX, ChevronLeft, ChevronRight, ArrowUpDown } from 'lucide-react';
 import { QuestionTable } from '../components/QuestionTable';
 import { QuestionSearchFilter } from '../components/QuestionSearchFilter';
 import type { QuestionPageResponse } from '../types/question';
-import type { QuestionSearchCondition } from '../types/questionSearch';
+import type { QuestionSearchCondition, QuestionSort } from '../types/questionSearch';
 import { getQuestionsPage } from '../api/questionApi';
 
 const DEFAULT_PAGE_SIZE = 10;
+const DEFAULT_SORT: QuestionSort = 'latest';
 
 const EMPTY_SEARCH_CONDITION: QuestionSearchCondition = {
   keyword: '',
@@ -18,6 +19,7 @@ const EMPTY_SEARCH_CONDITION: QuestionSearchCondition = {
 
 export const QuestionListPage: React.FC = () => {
   const [appliedCondition, setAppliedCondition] = useState<QuestionSearchCondition>(EMPTY_SEARCH_CONDITION);
+  const [sort, setSort] = useState<QuestionSort>(DEFAULT_SORT);
   const [currentPage, setCurrentPage] = useState<number>(0);
   const [pageData, setPageData] = useState<QuestionPageResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -27,39 +29,48 @@ export const QuestionListPage: React.FC = () => {
   const latestRequestIdRef = useRef<number>(0);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  const fetchQuestionsPage = useCallback(async (condition: QuestionSearchCondition, page: number) => {
-    abortControllerRef.current?.abort();
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
+  const fetchQuestionsPage = useCallback(
+    async (condition: QuestionSearchCondition, page: number, sortOption: QuestionSort) => {
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
 
-    const requestId = ++latestRequestIdRef.current;
-    setIsLoading(true);
-    setError(null);
+      const requestId = ++latestRequestIdRef.current;
+      setIsLoading(true);
+      setError(null);
 
-    try {
-      const data = await getQuestionsPage(condition, page, DEFAULT_PAGE_SIZE, controller.signal);
-      if (requestId !== latestRequestIdRef.current) {
-        return;
+      try {
+        const data = await getQuestionsPage(
+          condition,
+          page,
+          DEFAULT_PAGE_SIZE,
+          sortOption,
+          controller.signal
+        );
+        if (requestId !== latestRequestIdRef.current) {
+          return;
+        }
+        setPageData(data);
+        setCurrentPage(data.page);
+      } catch (err) {
+        if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+          return;
+        }
+        if (requestId !== latestRequestIdRef.current) {
+          return;
+        }
+        setError(err instanceof Error ? err : new Error('질문 목록을 불러오는 중 오류가 발생했습니다.'));
+      } finally {
+        if (requestId === latestRequestIdRef.current) {
+          setIsLoading(false);
+        }
       }
-      setPageData(data);
-      setCurrentPage(data.page);
-    } catch (err) {
-      if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
-        return;
-      }
-      if (requestId !== latestRequestIdRef.current) {
-        return;
-      }
-      setError(err instanceof Error ? err : new Error('질문 목록을 불러오는 중 오류가 발생했습니다.'));
-    } finally {
-      if (requestId === latestRequestIdRef.current) {
-        setIsLoading(false);
-      }
-    }
-  }, []);
+    },
+    []
+  );
 
   useEffect(() => {
-    void fetchQuestionsPage(EMPTY_SEARCH_CONDITION, 0);
+    void fetchQuestionsPage(EMPTY_SEARCH_CONDITION, 0, DEFAULT_SORT);
     return () => {
       abortControllerRef.current?.abort();
     };
@@ -68,30 +79,37 @@ export const QuestionListPage: React.FC = () => {
   const handleSearch = (condition: QuestionSearchCondition) => {
     setAppliedCondition(condition);
     setCurrentPage(0);
-    void fetchQuestionsPage(condition, 0);
+    void fetchQuestionsPage(condition, 0, sort);
   };
 
   const handleReset = () => {
     setAppliedCondition(EMPTY_SEARCH_CONDITION);
     setCurrentPage(0);
     setFilterResetKey((prev) => prev + 1);
-    void fetchQuestionsPage(EMPTY_SEARCH_CONDITION, 0);
+    void fetchQuestionsPage(EMPTY_SEARCH_CONDITION, 0, sort);
+  };
+
+  const handleSortChange = (nextSort: QuestionSort) => {
+    setSort(nextSort);
+    setCurrentPage(0);
+    void fetchQuestionsPage(appliedCondition, 0, nextSort);
   };
 
   const handlePageChange = (nextPage: number) => {
     if (nextPage < 0) return;
-    if (pageData && pageData.totalPages > 0 && nextPage >= pageData.totalPages) return;
+    if (pageData && (pageData.totalPages === 0 || nextPage >= pageData.totalPages)) return;
     setCurrentPage(nextPage);
-    void fetchQuestionsPage(appliedCondition, nextPage);
+    void fetchQuestionsPage(appliedCondition, nextPage, sort);
   };
 
   const items = pageData?.items ?? [];
   const totalElements = pageData?.totalElements ?? 0;
   const totalPages = pageData?.totalPages ?? 0;
-  const displayPage = totalPages === 0 ? 1 : currentPage + 1;
-  const displayTotalPages = Math.max(totalPages, 1);
-  const isFirstPage = currentPage <= 0;
-  const isLastPage = totalPages === 0 || currentPage >= totalPages - 1;
+  const serverPage = pageData?.page ?? currentPage;
+  const displayPage = totalPages === 0 ? 0 : serverPage + 1;
+  const displayTotalPages = totalPages;
+  const isFirstPage = totalPages === 0 || serverPage <= 0;
+  const isLastPage = totalPages === 0 || serverPage >= totalPages - 1;
   const hasActiveFilter = Boolean(
     appliedCondition.keyword.trim() ||
     appliedCondition.category ||
@@ -134,6 +152,40 @@ export const QuestionListPage: React.FC = () => {
         onReset={handleReset}
       />
 
+      {/* Sort & Summary Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="text-xs font-mono text-zinc-400">
+          {pageData ? (
+            hasActiveFilter ? (
+              <span>검색 결과 {totalElements}건</span>
+            ) : (
+              <span>전체 {totalElements}건</span>
+            )
+          ) : (
+            <span>목록을 불러오는 중...</span>
+          )}
+        </div>
+        <div className="flex items-center gap-2 self-end sm:self-auto">
+          <label
+            htmlFor="question-sort"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 whitespace-nowrap"
+          >
+            <ArrowUpDown className="w-3.5 h-3.5 text-zinc-500" />
+            <span>정렬</span>
+          </label>
+          <select
+            id="question-sort"
+            name="sort"
+            value={sort}
+            onChange={(e) => handleSortChange(e.target.value as QuestionSort)}
+            className="bg-zinc-900 border border-zinc-800 text-zinc-200 text-xs sm:text-sm rounded px-3 py-1.5 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors cursor-pointer"
+          >
+            <option value="latest">최신 등록순</option>
+            <option value="oldest">오래된 등록순</option>
+          </select>
+        </div>
+      </div>
+
       {/* Main Content */}
       {isLoading && !pageData ? (
         <div className="flex flex-col items-center justify-center py-24 space-y-4">
@@ -146,68 +198,68 @@ export const QuestionListPage: React.FC = () => {
           <p className="text-red-400 text-sm font-semibold">데이터를 불러오는 중 오류가 발생했습니다.</p>
           <p className="text-zinc-500 text-xs font-mono whitespace-pre-wrap">{error.message}</p>
           <button
-            onClick={() => void fetchQuestionsPage(appliedCondition, currentPage)}
+            onClick={() => void fetchQuestionsPage(appliedCondition, currentPage, sort)}
             className="mt-2 inline-flex items-center justify-center px-4 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-mono rounded border border-zinc-700 transition-colors cursor-pointer"
           >
             RETRY
           </button>
         </div>
-      ) : hasActiveFilter && items.length === 0 ? (
-        <div className="text-center py-16 bg-zinc-900/30 border border-zinc-800 border-dashed rounded-lg flex flex-col items-center justify-center space-y-3">
-          <SearchX className="w-8 h-8 text-zinc-500" />
-          <div className="space-y-1">
-            <p className="text-zinc-400 text-sm font-medium">검색 결과가 없습니다.</p>
-            <p className="text-zinc-500 text-xs">검색 조건을 다르게 설정하여 다시 검색해 보세요.</p>
-          </div>
-          <button
-            onClick={handleReset}
-            className="inline-flex items-center justify-center px-3.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-medium rounded border border-zinc-700 transition-colors cursor-pointer"
-          >
-            검색 조건 초기화
-          </button>
-        </div>
       ) : (
         <div className="space-y-4">
-          <div className={isLoading ? 'opacity-60 transition-opacity pointer-events-none' : 'transition-opacity'}>
-            <QuestionTable questions={items} />
-          </div>
-
-          {items.length > 0 && (
-            <div className="bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div className="text-xs font-mono text-zinc-400 flex items-center gap-2">
-                <span>전체 {totalElements}건</span>
-                <span className="text-zinc-700">|</span>
-                <span>{displayPage} / {displayTotalPages} 페이지</span>
-                {isLoading && (
-                  <span className="text-indigo-400 ml-2">LOADING...</span>
-                )}
+          {hasActiveFilter && items.length === 0 ? (
+            <div className="text-center py-16 bg-zinc-900/30 border border-zinc-800 border-dashed rounded-lg flex flex-col items-center justify-center space-y-3">
+              <SearchX className="w-8 h-8 text-zinc-500" />
+              <div className="space-y-1">
+                <p className="text-zinc-400 text-sm font-medium">검색 결과가 없습니다.</p>
+                <p className="text-zinc-500 text-xs">검색 조건을 다르게 설정하여 다시 검색해 보세요.</p>
               </div>
-
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => handlePageChange(currentPage - 1)}
-                  disabled={isFirstPage || isLoading}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 bg-zinc-950 hover:bg-zinc-800 text-zinc-200 text-xs font-medium rounded border border-zinc-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                  <span>이전</span>
-                </button>
-                <span className="px-2.5 py-1 bg-zinc-950 border border-zinc-800 rounded text-xs font-mono text-zinc-300">
-                  {displayPage} / {displayTotalPages}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handlePageChange(currentPage + 1)}
-                  disabled={isLastPage || isLoading}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 bg-zinc-950 hover:bg-zinc-800 text-zinc-200 text-xs font-medium rounded border border-zinc-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  <span>다음</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
+              <button
+                onClick={handleReset}
+                className="inline-flex items-center justify-center px-3.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-medium rounded border border-zinc-700 transition-colors cursor-pointer"
+              >
+                검색 조건 초기화
+              </button>
+            </div>
+          ) : (
+            <div className={isLoading ? 'opacity-60 transition-opacity pointer-events-none' : 'transition-opacity'}>
+              <QuestionTable questions={items} />
             </div>
           )}
+
+          <div className="bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="text-xs font-mono text-zinc-400 flex items-center gap-2">
+              <span>전체 {totalElements}건</span>
+              <span className="text-zinc-700">|</span>
+              <span>{displayPage} / {displayTotalPages} 페이지</span>
+              {isLoading && (
+                <span className="text-indigo-400 ml-2">LOADING...</span>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => handlePageChange(serverPage - 1)}
+                disabled={isFirstPage || isLoading}
+                className="inline-flex items-center gap-1 px-3 py-1.5 bg-zinc-950 hover:bg-zinc-800 text-zinc-200 text-xs font-medium rounded border border-zinc-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>이전</span>
+              </button>
+              <span className="px-2.5 py-1 bg-zinc-950 border border-zinc-800 rounded text-xs font-mono text-zinc-300">
+                {displayPage} / {displayTotalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => handlePageChange(serverPage + 1)}
+                disabled={isLastPage || isLoading}
+                className="inline-flex items-center gap-1 px-3 py-1.5 bg-zinc-950 hover:bg-zinc-800 text-zinc-200 text-xs font-medium rounded border border-zinc-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <span>다음</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

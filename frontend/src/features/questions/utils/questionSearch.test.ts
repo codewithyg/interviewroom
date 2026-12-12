@@ -65,11 +65,12 @@ export function runTests() {
 
   // Test 5: Build Search Params
   const cond5: QuestionSearchCondition = { keyword: 'JPA', category: 'SPRING', difficulty: 'HARD', questionType: 'ACTUAL' };
-  const params = buildQuestionSearchParams(cond5);
+  const params = buildQuestionSearchParams(cond5, 'oldest');
   assertEquals(params.get('keyword'), 'JPA', 'Param keyword check');
   assertEquals(params.get('category'), 'SPRING', 'Param category check');
   assertEquals(params.get('difficulty'), 'HARD', 'Param difficulty check');
   assertEquals(params.get('questionType'), 'ACTUAL', 'Param questionType check');
+  assertEquals(params.get('sort'), 'oldest', 'Param sort check');
 
   console.log('--- All tests passed successfully! ---');
 }
