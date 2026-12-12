@@ -3,7 +3,9 @@ package com.interviewroom.question.service;
 import com.interviewroom.question.domain.InterviewQuestion;
 import com.interviewroom.question.dto.QuestionCreateRequest;
 import com.interviewroom.question.dto.QuestionDetailResponse;
+import com.interviewroom.question.dto.QuestionFavoriteRequest;
 import com.interviewroom.question.dto.QuestionListResponse;
+import com.interviewroom.question.dto.QuestionReviewStatusRequest;
 import com.interviewroom.question.dto.QuestionUpdateRequest;
 import com.interviewroom.question.dto.request.QuestionSearchCondition;
 import com.interviewroom.question.exception.QuestionNotFoundException;
@@ -13,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 @Service
@@ -62,7 +66,7 @@ public class QuestionService {
 
     @Transactional
     public QuestionDetailResponse updateQuestion(Long questionId, QuestionUpdateRequest request) {
-        InterviewQuestion interviewQuestion = findQuestionById(questionId);
+        InterviewQuestion interviewQuestion = findQuestionForUpdate(questionId);
 
         interviewQuestion.update(
                 request.getQuestion(),
@@ -76,13 +80,36 @@ public class QuestionService {
     }
 
     @Transactional
+    public QuestionDetailResponse updateFavorite(Long questionId, QuestionFavoriteRequest request) {
+        InterviewQuestion interviewQuestion = findQuestionForUpdate(questionId);
+        interviewQuestion.updateFavorite(request.getFavorite());
+        interviewQuestionRepository.flush();
+        return new QuestionDetailResponse(interviewQuestion);
+    }
+
+    @Transactional
+    public QuestionDetailResponse updateReviewStatus(Long questionId, QuestionReviewStatusRequest request) {
+        InterviewQuestion interviewQuestion = findQuestionForUpdate(questionId);
+        interviewQuestion.updateReviewStatus(
+                request.getReviewStatus(), LocalDateTime.now().truncatedTo(ChronoUnit.MICROS)
+        );
+        interviewQuestionRepository.flush();
+        return new QuestionDetailResponse(interviewQuestion);
+    }
+
+    @Transactional
     public void deleteQuestion(Long questionId) {
-        InterviewQuestion interviewQuestion = findQuestionById(questionId);
+        InterviewQuestion interviewQuestion = findQuestionForUpdate(questionId);
         interviewQuestionRepository.delete(interviewQuestion);
     }
 
     private InterviewQuestion findQuestionById(Long questionId) {
         return interviewQuestionRepository.findById(questionId)
+                .orElseThrow(QuestionNotFoundException::new);
+    }
+
+    private InterviewQuestion findQuestionForUpdate(Long questionId) {
+        return interviewQuestionRepository.findForUpdateById(questionId)
                 .orElseThrow(QuestionNotFoundException::new);
     }
 }
