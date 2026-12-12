@@ -1,0 +1,19 @@
+spring:
+  datasource:
+    url: "${INTERVIEWROOM_DB_URL}"
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: "${INTERVIEWROOM_DB_USERNAME}"
+    password: "${INTERVIEWROOM_DB_PASSWORD}"
+
+  h2:
+    console:
+      enabled: false
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+
+logging:
+  level:
+    org.hibernate.SQL: warn

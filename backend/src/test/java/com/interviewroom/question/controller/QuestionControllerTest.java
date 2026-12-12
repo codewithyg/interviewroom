@@ -1,19 +1,67 @@
 package com.interviewroom.question.controller;
 
+import com.interviewroom.global.exception.GlobalExceptionHandler;
 import com.interviewroom.question.service.QuestionService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 public class QuestionControllerTest {
+    @ParameterizedTest
+    @CsvSource({"latest", "oldest"})
+    void passesSortToBothListQueries(String sort) throws Exception {
+        QuestionService questionService = mock(QuestionService.class);
+        PageRequest firstPage = PageRequest.of(0, 10);
+        when(questionService.getQuestions(any())).thenReturn(List.of());
+        when(questionService.getQuestions(any(), eq(firstPage))).thenReturn(Page.empty(firstPage));
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new QuestionController(questionService)).build();
+
+        mockMvc.perform(get("/api/v1/questions").param("sort", sort))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/questions/page").param("sort", sort))
+                .andExpect(status().isOk());
+
+        verify(questionService).getQuestions(argThat(condition -> sort.equals(condition.getSort())));
+        verify(questionService).getQuestions(argThat(condition -> sort.equals(condition.getSort())), eq(firstPage));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "/api/v1/questions, unknown",
+            "/api/v1/questions, ''",
+            "/api/v1/questions/page, unknown",
+            "/api/v1/questions/page, ''"
+    })
+    void rejectsUnsupportedSort(String path, String sort) throws Exception {
+        QuestionService questionService = mock(QuestionService.class);
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new QuestionController(questionService))
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
+
+        mockMvc.perform(get(path).param("sort", sort))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("sort"));
+        verifyNoInteractions(questionService);
+    }
+
 
     @ParameterizedTest
     @CsvSource({"-1, 10", "0, 0", "0, 101", "2147483647, 2"})

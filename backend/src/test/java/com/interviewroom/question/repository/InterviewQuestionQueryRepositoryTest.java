@@ -9,6 +9,8 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.data.domain.Page;
@@ -118,6 +120,16 @@ class InterviewQuestionQueryRepositoryTest {
         assertThat(result).hasSize(1);
         assertThat(result.getFirst().getQuestion())
                 .isEqualTo("영속성 컨텍스트란 무엇인가요?");
+    }
+
+    @Test
+    void searchKeywordPreservesCaseInsensitiveLikeWildcards() {
+        QuestionSearchCondition condition = new QuestionSearchCondition();
+        condition.setKeyword("d_");
+
+        assertThat(interviewQuestionRepository.search(condition))
+                .extracting(InterviewQuestion::getId)
+                .containsExactly(springQuestion.getId());
     }
 
     @Test
@@ -298,9 +310,10 @@ class InterviewQuestionQueryRepositoryTest {
                 .containsOnly(Difficulty.NORMAL);
     }
 
-    @Test
-    @DisplayName("복합 검색 조건을 적용하면 페이지별 결과와 전체 건수가 일치한다.")
-    void searchPageWithCombinedFilters() {
+    @ParameterizedTest
+    @ValueSource(strings = {"latest", "oldest"})
+    @DisplayName("복합 검색 조건과 정렬을 적용한 페이지별 결과와 전체 건수를 반환한다.")
+    void searchPageWithCombinedFilters(String sort) {
         // given
         InterviewQuestion answerMatch = new InterviewQuestion(
                 "의존성 주입을 사용하는 이유는 무엇인가요?",
@@ -326,6 +339,15 @@ class InterviewQuestionQueryRepositoryTest {
 
         interviewQuestionRepository.saveAll(List.of(answerMatch, questionMatch, excludedQuestion));
         entityManager.flush();
+        LocalDateTime older = LocalDateTime.of(2026, 1, 1, 12, 0);
+        entityManager.createQuery("update InterviewQuestion q set q.createdAt = :createdAt where q.id in :ids")
+                .setParameter("createdAt", older)
+                .setParameter("ids", List.of(answerMatch.getId(), questionMatch.getId()))
+                .executeUpdate();
+        entityManager.createQuery("update InterviewQuestion q set q.createdAt = :createdAt where q.id = :id")
+                .setParameter("createdAt", older.plusDays(1))
+                .setParameter("id", springQuestion.getId())
+                .executeUpdate();
         entityManager.clear();
 
         QuestionSearchCondition condition = new QuestionSearchCondition();
@@ -333,6 +355,7 @@ class InterviewQuestionQueryRepositoryTest {
         condition.setCategory(Category.SPRING);
         condition.setDifficulty(Difficulty.NORMAL);
         condition.setQuestionType(QuestionType.EXPECTED);
+        condition.setSort(sort);
 
         // when
         Page<InterviewQuestion> firstPage =
@@ -351,9 +374,12 @@ class InterviewQuestionQueryRepositoryTest {
                 .map(InterviewQuestion::getId)
                 .toList();
 
-        assertThat(questionIds).containsExactlyInAnyOrder(
-                springQuestion.getId(), answerMatch.getId(), questionMatch.getId()
-        );
+        List<Long> oldestFirst = List.of(answerMatch.getId(), questionMatch.getId(), springQuestion.getId());
+        List<Long> expectedIds = sort.equals("oldest") ? oldestFirst : oldestFirst.reversed();
+        assertThat(questionIds).containsExactlyElementsOf(expectedIds);
+        assertThat(interviewQuestionRepository.search(condition))
+                .extracting(InterviewQuestion::getId)
+                .containsExactlyElementsOf(expectedIds);
 
         for (Page<InterviewQuestion> page : List.of(firstPage, secondPage)) {
             assertThat(page.getTotalElements()).isEqualTo(3);
