@@ -4,15 +4,18 @@ import type {
   QuestionPageResponse,
   QuestionCreateRequest,
   QuestionUpdateRequest,
+  ReviewStatus,
 } from '../types/question';
 import type { QuestionSearchCondition, QuestionSort } from '../types/questionSearch';
 import { buildQuestionSearchParams } from '../utils/questionSearch';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1';
 
-type RawQuestionListItem = Omit<InterviewQuestionListItem, 'createdAt'> & {
+type RawQuestionListItem = Omit<InterviewQuestionListItem, 'createdAt' | 'favorite' | 'reviewStatus'> & {
   createdAt?: string;
   createAt?: string;
+  favorite?: boolean;
+  reviewStatus?: ReviewStatus;
 };
 
 interface RawQuestionPageResponse {
@@ -30,6 +33,8 @@ function mapQuestionListItem(item: RawQuestionListItem): InterviewQuestionListIt
     category: item.category,
     difficulty: item.difficulty,
     questionType: item.questionType,
+    favorite: Boolean(item.favorite),
+    reviewStatus: item.reviewStatus ?? 'NOT_REVIEWED',
     createdAt: item.createdAt ?? item.createAt ?? '',
   };
 }
@@ -168,4 +173,38 @@ export async function deleteQuestion(questionId: number): Promise<void> {
     },
   });
   await handleResponse<void>(response);
+}
+
+/**
+ * 6. 즐겨찾기 상태 변경 (PATCH /questions/{questionId}/favorite)
+ */
+export async function updateQuestionFavorite(
+  questionId: number,
+  favorite: boolean
+): Promise<InterviewQuestionDetail> {
+  const response = await fetch(`${BASE_URL}/questions/${questionId}/favorite`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ favorite }),
+  });
+  return handleResponse<InterviewQuestionDetail>(response);
+}
+
+/**
+ * 7. 복습 상태 변경 (PATCH /questions/{questionId}/review-status)
+ */
+export async function updateQuestionReviewStatus(
+  questionId: number,
+  reviewStatus: ReviewStatus
+): Promise<InterviewQuestionDetail> {
+  const response = await fetch(`${BASE_URL}/questions/${questionId}/review-status`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ reviewStatus }),
+  });
+  return handleResponse<InterviewQuestionDetail>(response);
 }

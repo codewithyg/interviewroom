@@ -1,6 +1,7 @@
 export type Category = 'JAVA' | 'SPRING' | 'JPA' | 'DATABASE' | 'NETWORK' | 'OS' | 'PROJECT';
 export type Difficulty = 'EASY' | 'NORMAL' | 'HARD';
 export type QuestionType = 'EXPECTED' | 'ACTUAL';
+export type ReviewStatus = 'NOT_REVIEWED' | 'NEEDS_REVIEW' | 'REVIEWED';
 
 export interface InterviewQuestion {
   id: number;
@@ -19,6 +20,8 @@ export interface InterviewQuestionListItem {
   category: Category;
   difficulty: Difficulty;
   questionType: QuestionType;
+  favorite: boolean;
+  reviewStatus: ReviewStatus;
   createdAt: string;
 }
 
@@ -37,8 +40,19 @@ export interface InterviewQuestionDetail {
   category: Category;
   difficulty: Difficulty;
   questionType: QuestionType;
+  favorite: boolean;
+  reviewStatus: ReviewStatus;
+  lastReviewedAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface QuestionFavoriteUpdateRequest {
+  favorite: boolean;
+}
+
+export interface QuestionReviewStatusUpdateRequest {
+  reviewStatus: ReviewStatus;
 }
 
 export interface QuestionCreateRequest {
@@ -60,4 +74,11 @@ export interface QuestionUpdateRequest {
 export const CATEGORIES = ['JAVA', 'SPRING', 'JPA', 'DATABASE', 'NETWORK', 'OS', 'PROJECT'] as const;
 export const DIFFICULTIES = ['EASY', 'NORMAL', 'HARD'] as const;
 export const QUESTION_TYPES = ['EXPECTED', 'ACTUAL'] as const;
+export const REVIEW_STATUSES = ['NOT_REVIEWED', 'NEEDS_REVIEW', 'REVIEWED'] as const;
+
+export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
+  NOT_REVIEWED: '미복습',
+  NEEDS_REVIEW: '다시 볼 질문',
+  REVIEWED: '복습 완료',
+};
 

@@ -28,6 +28,14 @@ export function filterQuestions(
     if (condition.questionType && q.questionType !== condition.questionType) {
       return false;
     }
+    // 즐겨찾기 필터링
+    if (condition.favoriteOnly && !q.favorite) {
+      return false;
+    }
+    // 복습 상태 필터링
+    if (condition.reviewStatus && q.reviewStatus !== condition.reviewStatus) {
+      return false;
+    }
     return true;
   });
 }
@@ -51,6 +59,12 @@ export function buildQuestionSearchParams(
   }
   if (condition.questionType) {
     params.append('questionType', condition.questionType);
+  }
+  if (condition.favoriteOnly) {
+    params.append('favorite', 'true');
+  }
+  if (condition.reviewStatus) {
+    params.append('reviewStatus', condition.reviewStatus);
   }
   if (sort) {
     params.append('sort', sort);

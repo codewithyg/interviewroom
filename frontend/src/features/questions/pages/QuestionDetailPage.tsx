@@ -1,10 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate, useOutletContext } from 'react-router-dom';
-import { ArrowLeft, Edit2, Trash2, Calendar, Clock, Terminal, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Edit2, Trash2, Calendar, Clock, Terminal, AlertCircle, Star, History } from 'lucide-react';
 import type { QuestionsContextType } from '../../../app/App';
 import { Badge } from '../../../components/ui/Badge';
-import { getQuestion, deleteQuestion as deleteQuestionApi } from '../api/questionApi';
-import type { InterviewQuestionDetail } from '../types/question';
+import {
+  getQuestion,
+  deleteQuestion as deleteQuestionApi,
+  updateQuestionFavorite,
+  updateQuestionReviewStatus,
+} from '../api/questionApi';
+import {
+  REVIEW_STATUSES,
+  REVIEW_STATUS_LABELS,
+  type InterviewQuestionDetail,
+  type ReviewStatus,
+} from '../types/question';
 
 export const QuestionDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -15,6 +25,9 @@ export const QuestionDetailPage: React.FC = () => {
   const [question, setQuestion] = useState<InterviewQuestionDetail | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<Error | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isUpdatingFavorite, setIsUpdatingFavorite] = useState<boolean>(false);
+  const [isUpdatingReviewStatus, setIsUpdatingReviewStatus] = useState<boolean>(false);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
 
   useEffect(() => {
@@ -50,6 +63,39 @@ export const QuestionDetailPage: React.FC = () => {
         alert(err instanceof Error ? err.message : '질문을 삭제하는 데 실패했습니다.');
         setIsDeleting(false);
       }
+    }
+  };
+
+  const handleToggleFavorite = async () => {
+    if (!question || isUpdatingFavorite) return;
+    setIsUpdatingFavorite(true);
+    setActionError(null);
+    try {
+      const updated = await updateQuestionFavorite(question.id, !question.favorite);
+      setQuestion(updated);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : '즐겨찾기 상태를 변경하는 데 실패했습니다.'
+      );
+    } finally {
+      setIsUpdatingFavorite(false);
+    }
+  };
+
+  const handleReviewStatusChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
+    if (!question || isUpdatingReviewStatus) return;
+    const nextStatus = e.target.value as ReviewStatus;
+    setIsUpdatingReviewStatus(true);
+    setActionError(null);
+    try {
+      const updated = await updateQuestionReviewStatus(question.id, nextStatus);
+      setQuestion(updated);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : '복습 상태를 변경하는 데 실패했습니다.'
+      );
+    } finally {
+      setIsUpdatingReviewStatus(false);
     }
   };
 
@@ -108,8 +154,9 @@ export const QuestionDetailPage: React.FC = () => {
           <Badge type="category" value={question.category} />
           <Badge type="difficulty" value={question.difficulty} />
           <Badge type="type" value={question.questionType} />
+          <Badge type="reviewStatus" value={question.reviewStatus} />
 
-          <div className="ml-auto flex items-center space-x-4 text-xs font-mono text-zinc-500">
+          <div className="ml-auto flex flex-wrap items-center gap-4 text-xs font-mono text-zinc-500">
             <span className="flex items-center gap-1">
               <Calendar className="w-3.5 h-3.5" />
               Created: {formatDate(question.createdAt)}
@@ -122,6 +169,70 @@ export const QuestionDetailPage: React.FC = () => {
             )}
           </div>
         </div>
+
+        {/* Review Management Bar */}
+        <div className="bg-zinc-950/70 border border-zinc-800/80 rounded-md p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={handleToggleFavorite}
+              disabled={isUpdatingFavorite}
+              aria-pressed={question.favorite}
+              aria-label={question.favorite ? '즐겨찾기 해제' : '즐겨찾기 설정'}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded border text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                question.favorite
+                  ? 'bg-amber-500/10 border-amber-500/30 text-amber-300 hover:bg-amber-500/20'
+                  : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:border-zinc-700 hover:text-zinc-100'
+              }`}
+            >
+              <Star
+                className={`w-3.5 h-3.5 ${
+                  question.favorite ? 'fill-amber-400 text-amber-400' : 'text-zinc-500'
+                }`}
+              />
+              <span>{question.favorite ? '즐겨찾기됨' : '즐겨찾기'}</span>
+            </button>
+
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="detail-review-status"
+                className="text-xs font-semibold text-zinc-400 whitespace-nowrap"
+              >
+                복습 상태
+              </label>
+              <select
+                id="detail-review-status"
+                name="reviewStatus"
+                value={question.reviewStatus}
+                onChange={handleReviewStatusChange}
+                disabled={isUpdatingReviewStatus}
+                className="bg-zinc-900 border border-zinc-800 text-zinc-200 text-xs rounded px-3 py-1.5 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {REVIEW_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {REVIEW_STATUS_LABELS[status]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 text-xs font-mono text-zinc-400">
+            <History className="w-3.5 h-3.5 text-zinc-500" />
+            <span>
+              마지막 복습:{' '}
+              {question.lastReviewedAt
+                ? formatDate(question.lastReviewedAt)
+                : '복습 기록 없음'}
+            </span>
+          </div>
+        </div>
+
+        {actionError && (
+          <div className="p-3 bg-red-950/30 border border-red-900/50 rounded text-xs text-red-400 font-mono">
+            {actionError}
+          </div>
+        )}
 
         {/* Question Area */}
         <div className="space-y-2">

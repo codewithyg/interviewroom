@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom';
 import { Plus, HelpCircle, AlertCircle, SearchX, ChevronLeft, ChevronRight, ArrowUpDown } from 'lucide-react';
 import { QuestionTable } from '../components/QuestionTable';
 import { QuestionSearchFilter } from '../components/QuestionSearchFilter';
-import type { QuestionPageResponse } from '../types/question';
+import type { InterviewQuestionListItem, QuestionPageResponse } from '../types/question';
 import type { QuestionSearchCondition, QuestionSort } from '../types/questionSearch';
-import { getQuestionsPage } from '../api/questionApi';
+import { getQuestionsPage, updateQuestionFavorite } from '../api/questionApi';
 
 const DEFAULT_PAGE_SIZE = 10;
 const DEFAULT_SORT: QuestionSort = 'latest';
@@ -15,6 +15,8 @@ const EMPTY_SEARCH_CONDITION: QuestionSearchCondition = {
   category: '',
   difficulty: '',
   questionType: '',
+  favoriteOnly: false,
+  reviewStatus: '',
 };
 
 export const QuestionListPage: React.FC = () => {
@@ -24,6 +26,8 @@ export const QuestionListPage: React.FC = () => {
   const [pageData, setPageData] = useState<QuestionPageResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<Error | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [togglingFavoriteId, setTogglingFavoriteId] = useState<number | null>(null);
   const [filterResetKey, setFilterResetKey] = useState<number>(0);
 
   const latestRequestIdRef = useRef<number>(0);
@@ -102,6 +106,58 @@ export const QuestionListPage: React.FC = () => {
     void fetchQuestionsPage(appliedCondition, nextPage, sort);
   };
 
+  const handleToggleFavorite = async (question: InterviewQuestionListItem) => {
+    if (togglingFavoriteId !== null) return;
+    setTogglingFavoriteId(question.id);
+    setActionError(null);
+
+    try {
+      const updated = await updateQuestionFavorite(question.id, !question.favorite);
+
+      if (appliedCondition.favoriteOnly && !updated.favorite) {
+        const refreshed = await getQuestionsPage(
+          appliedCondition,
+          currentPage,
+          DEFAULT_PAGE_SIZE,
+          sort
+        );
+        if (refreshed.totalPages > 0 && currentPage >= refreshed.totalPages) {
+          const fallbackPage = refreshed.totalPages - 1;
+          const fallbackData = await getQuestionsPage(
+            appliedCondition,
+            fallbackPage,
+            DEFAULT_PAGE_SIZE,
+            sort
+          );
+          setPageData(fallbackData);
+          setCurrentPage(fallbackData.page);
+        } else {
+          setPageData(refreshed);
+          setCurrentPage(refreshed.page);
+        }
+      } else {
+        setPageData((prev) =>
+          prev
+            ? {
+                ...prev,
+                items: prev.items.map((item) =>
+                  item.id === question.id
+                    ? { ...item, favorite: updated.favorite, reviewStatus: updated.reviewStatus }
+                    : item
+                ),
+              }
+            : prev
+        );
+      }
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : '즐겨찾기 상태를 변경하는 중 오류가 발생했습니다.'
+      );
+    } finally {
+      setTogglingFavoriteId(null);
+    }
+  };
+
   const items = pageData?.items ?? [];
   const totalElements = pageData?.totalElements ?? 0;
   const totalPages = pageData?.totalPages ?? 0;
@@ -114,7 +170,9 @@ export const QuestionListPage: React.FC = () => {
     appliedCondition.keyword.trim() ||
     appliedCondition.category ||
     appliedCondition.difficulty ||
-    appliedCondition.questionType
+    appliedCondition.questionType ||
+    appliedCondition.favoriteOnly ||
+    appliedCondition.reviewStatus
   );
 
   return (
@@ -206,6 +264,11 @@ export const QuestionListPage: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-4">
+          {actionError && (
+            <div className="p-3 bg-red-950/30 border border-red-900/50 rounded text-xs text-red-400 font-mono">
+              {actionError}
+            </div>
+          )}
           {hasActiveFilter && items.length === 0 ? (
             <div className="text-center py-16 bg-zinc-900/30 border border-zinc-800 border-dashed rounded-lg flex flex-col items-center justify-center space-y-3">
               <SearchX className="w-8 h-8 text-zinc-500" />
@@ -222,7 +285,11 @@ export const QuestionListPage: React.FC = () => {
             </div>
           ) : (
             <div className={isLoading ? 'opacity-60 transition-opacity pointer-events-none' : 'transition-opacity'}>
-              <QuestionTable questions={items} />
+              <QuestionTable
+                questions={items}
+                onToggleFavorite={handleToggleFavorite}
+                togglingFavoriteId={togglingFavoriteId}
+              />
             </div>
           )}
 

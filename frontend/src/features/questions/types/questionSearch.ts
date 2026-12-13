@@ -1,4 +1,4 @@
-import type { Category, Difficulty, QuestionType } from './question';
+import type { Category, Difficulty, QuestionType, ReviewStatus } from './question';
 
 export type QuestionSort = 'latest' | 'oldest';
 
@@ -7,4 +7,6 @@ export type QuestionSearchCondition = {
   category: Category | '';
   difficulty: Difficulty | '';
   questionType: QuestionType | '';
+  favoriteOnly: boolean;
+  reviewStatus: ReviewStatus | '';
 };
