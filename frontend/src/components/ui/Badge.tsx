@@ -1,6 +1,7 @@
 import React from 'react';
+import { REVIEW_STATUS_LABELS, type ReviewStatus } from '../../features/questions/types/question';
 
-type BadgeType = 'category' | 'difficulty' | 'type';
+type BadgeType = 'category' | 'difficulty' | 'type' | 'reviewStatus';
 
 interface BadgeProps {
   type: BadgeType;
@@ -49,14 +50,29 @@ export const Badge: React.FC<BadgeProps> = ({ type, value }) => {
           default:
             return 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20';
         }
+      case 'reviewStatus':
+        switch (value) {
+          case 'NEEDS_REVIEW':
+            return 'bg-amber-500/10 text-amber-400 border-amber-500/20';
+          case 'REVIEWED':
+            return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
+          case 'NOT_REVIEWED':
+          default:
+            return 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20';
+        }
       default:
         return 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20';
     }
   };
 
+  const displayLabel =
+    type === 'reviewStatus'
+      ? REVIEW_STATUS_LABELS[value as ReviewStatus] || value
+      : value;
+
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border uppercase tracking-wider ${getStyles()}`}>
-      {value}
+    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border uppercase tracking-wider whitespace-nowrap ${getStyles()}`}>
+      {displayLabel}
     </span>
   );
 };

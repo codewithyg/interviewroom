@@ -9,6 +9,8 @@ const mockQuestions: InterviewQuestionListItem[] = [
     category: 'SPRING',
     difficulty: 'NORMAL',
     questionType: 'EXPECTED',
+    favorite: true,
+    reviewStatus: 'NEEDS_REVIEW',
     createdAt: '2026-07-12T10:30:00',
   },
   {
@@ -17,6 +19,8 @@ const mockQuestions: InterviewQuestionListItem[] = [
     category: 'JAVA',
     difficulty: 'HARD',
     questionType: 'ACTUAL',
+    favorite: false,
+    reviewStatus: 'NOT_REVIEWED',
     createdAt: '2026-07-13T11:00:00',
   },
   {
@@ -25,6 +29,8 @@ const mockQuestions: InterviewQuestionListItem[] = [
     category: 'DATABASE',
     difficulty: 'EASY',
     questionType: 'EXPECTED',
+    favorite: true,
+    reviewStatus: 'REVIEWED',
     createdAt: '2026-07-14T09:00:00',
   },
 ];
@@ -41,36 +47,43 @@ export function runTests() {
   console.log('--- Starting questionSearch Utility Tests ---');
 
   // Test 1: Keyword Filtering
-  const cond1: QuestionSearchCondition = { keyword: 'Java', category: '', difficulty: '', questionType: '' };
+  const cond1: QuestionSearchCondition = { keyword: 'Java', category: '', difficulty: '', questionType: '', favoriteOnly: false, reviewStatus: '' };
   const res1 = filterQuestions(mockQuestions, cond1);
   assertEquals(res1.length, 1, 'Keyword Filtering count');
   assertEquals(res1[0].id, 2, 'Keyword Filtering matched ID');
 
   // Test 2: Category Filtering
-  const cond2: QuestionSearchCondition = { keyword: '', category: 'SPRING', difficulty: '', questionType: '' };
+  const cond2: QuestionSearchCondition = { keyword: '', category: 'SPRING', difficulty: '', questionType: '', favoriteOnly: false, reviewStatus: '' };
   const res2 = filterQuestions(mockQuestions, cond2);
   assertEquals(res2.length, 1, 'Category Filtering count');
   assertEquals(res2[0].id, 1, 'Category Filtering matched ID');
 
   // Test 3: Combined Filtering
-  const cond3: QuestionSearchCondition = { keyword: 'DI', category: 'SPRING', difficulty: 'NORMAL', questionType: 'EXPECTED' };
+  const cond3: QuestionSearchCondition = { keyword: 'DI', category: 'SPRING', difficulty: 'NORMAL', questionType: 'EXPECTED', favoriteOnly: true, reviewStatus: 'NEEDS_REVIEW' };
   const res3 = filterQuestions(mockQuestions, cond3);
   assertEquals(res3.length, 1, 'Combined Filtering count');
   assertEquals(res3[0].id, 1, 'Combined Filtering matched ID');
 
   // Test 4: Empty Condition Filtering
-  const cond4: QuestionSearchCondition = { keyword: '', category: '', difficulty: '', questionType: '' };
+  const cond4: QuestionSearchCondition = { keyword: '', category: '', difficulty: '', questionType: '', favoriteOnly: false, reviewStatus: '' };
   const res4 = filterQuestions(mockQuestions, cond4);
   assertEquals(res4.length, 3, 'Empty Condition Filtering count');
 
-  // Test 5: Build Search Params
-  const cond5: QuestionSearchCondition = { keyword: 'JPA', category: 'SPRING', difficulty: 'HARD', questionType: 'ACTUAL' };
+  // Test 5: Build Search Params (V2 + V3)
+  const cond5: QuestionSearchCondition = { keyword: 'JPA', category: 'SPRING', difficulty: 'HARD', questionType: 'ACTUAL', favoriteOnly: true, reviewStatus: 'REVIEWED' };
   const params = buildQuestionSearchParams(cond5, 'oldest');
   assertEquals(params.get('keyword'), 'JPA', 'Param keyword check');
   assertEquals(params.get('category'), 'SPRING', 'Param category check');
   assertEquals(params.get('difficulty'), 'HARD', 'Param difficulty check');
   assertEquals(params.get('questionType'), 'ACTUAL', 'Param questionType check');
+  assertEquals(params.get('favorite'), 'true', 'Param favorite check');
+  assertEquals(params.get('reviewStatus'), 'REVIEWED', 'Param reviewStatus check');
   assertEquals(params.get('sort'), 'oldest', 'Param sort check');
+
+  // Test 6: Omit favorite and reviewStatus when unset
+  const paramsEmpty = buildQuestionSearchParams(cond4, 'latest');
+  assertEquals(paramsEmpty.has('favorite'), false, 'Param favorite omitted when false');
+  assertEquals(paramsEmpty.has('reviewStatus'), false, 'Param reviewStatus omitted when empty');
 
   console.log('--- All tests passed successfully! ---');
 }

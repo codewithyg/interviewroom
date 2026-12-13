@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
-import { Search, RotateCcw } from 'lucide-react';
-import { CATEGORIES, DIFFICULTIES, QUESTION_TYPES } from '../types/question';
+import { Search, RotateCcw, Star } from 'lucide-react';
+import {
+  CATEGORIES,
+  DIFFICULTIES,
+  QUESTION_TYPES,
+  REVIEW_STATUSES,
+  REVIEW_STATUS_LABELS,
+  type ReviewStatus,
+} from '../types/question';
 import type { QuestionSearchCondition } from '../types/questionSearch';
 
 interface QuestionSearchFilterProps {
@@ -29,16 +36,20 @@ const TYPE_LABELS: Record<string, string> = {
   ACTUAL: '실제 질문',
 };
 
+const EMPTY_CONDITION: QuestionSearchCondition = {
+  keyword: '',
+  category: '',
+  difficulty: '',
+  questionType: '',
+  favoriteOnly: false,
+  reviewStatus: '',
+};
+
 export const QuestionSearchFilter: React.FC<QuestionSearchFilterProps> = ({
   onSearch,
   onReset,
 }) => {
-  const [condition, setCondition] = useState<QuestionSearchCondition>({
-    keyword: '',
-    category: '',
-    difficulty: '',
-    questionType: '',
-  });
+  const [condition, setCondition] = useState<QuestionSearchCondition>(EMPTY_CONDITION);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
@@ -50,19 +61,31 @@ export const QuestionSearchFilter: React.FC<QuestionSearchFilterProps> = ({
     }));
   };
 
+  const handleReviewStatusChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const nextCondition: QuestionSearchCondition = {
+      ...condition,
+      reviewStatus: e.target.value as ReviewStatus | '',
+    };
+    setCondition(nextCondition);
+    onSearch(nextCondition);
+  };
+
+  const handleFavoriteOnlyChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const nextCondition: QuestionSearchCondition = {
+      ...condition,
+      favoriteOnly: e.target.checked,
+    };
+    setCondition(nextCondition);
+    onSearch(nextCondition);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onSearch(condition);
   };
 
   const handleResetClick = () => {
-    const initialCondition: QuestionSearchCondition = {
-      keyword: '',
-      category: '',
-      difficulty: '',
-      questionType: '',
-    };
-    setCondition(initialCondition);
+    setCondition(EMPTY_CONDITION);
     onReset();
   };
 
@@ -155,22 +178,68 @@ export const QuestionSearchFilter: React.FC<QuestionSearchFilterProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center justify-end space-x-2 pt-3 border-t border-zinc-800/60">
-        <button
-          type="button"
-          onClick={handleResetClick}
-          className="inline-flex items-center justify-center space-x-1.5 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 active:bg-zinc-850 text-zinc-350 rounded text-sm font-medium transition-colors border border-zinc-700/60 cursor-pointer"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          <span>초기화</span>
-        </button>
-        <button
-          type="submit"
-          className="inline-flex items-center justify-center space-x-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-750 text-white rounded text-sm font-medium transition-colors shadow-sm cursor-pointer"
-        >
-          <Search className="w-3.5 h-3.5" />
-          <span>검색</span>
-        </button>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-3 border-t border-zinc-800/60">
+        <div className="flex flex-wrap items-center gap-4">
+          {/* 복습 상태 */}
+          <div className="flex items-center gap-2">
+            <label htmlFor="reviewStatus" className="text-xs font-semibold text-zinc-400 whitespace-nowrap">
+              복습 상태
+            </label>
+            <select
+              id="reviewStatus"
+              name="reviewStatus"
+              value={condition.reviewStatus}
+              onChange={handleReviewStatusChange}
+              className="bg-zinc-950 border border-zinc-800 text-zinc-200 text-xs sm:text-sm rounded px-3 py-1.5 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors cursor-pointer"
+            >
+              <option value="">전체</option>
+              {REVIEW_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {REVIEW_STATUS_LABELS[status]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* 즐겨찾기만 보기 */}
+          <label
+            htmlFor="favoriteOnly"
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded border border-zinc-800 bg-zinc-950 hover:border-zinc-700 text-xs sm:text-sm text-zinc-300 cursor-pointer select-none transition-colors"
+          >
+            <input
+              type="checkbox"
+              id="favoriteOnly"
+              name="favoriteOnly"
+              checked={condition.favoriteOnly}
+              onChange={handleFavoriteOnlyChange}
+              className="rounded border-zinc-700 bg-zinc-900 text-indigo-500 focus:ring-indigo-500 focus:ring-offset-0 cursor-pointer"
+            />
+            <Star
+              className={`w-3.5 h-3.5 ${
+                condition.favoriteOnly ? 'fill-amber-400 text-amber-400' : 'text-zinc-500'
+              }`}
+            />
+            <span>즐겨찾기만 보기</span>
+          </label>
+        </div>
+
+        <div className="flex items-center justify-end space-x-2">
+          <button
+            type="button"
+            onClick={handleResetClick}
+            className="inline-flex items-center justify-center space-x-1.5 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 active:bg-zinc-850 text-zinc-350 rounded text-sm font-medium transition-colors border border-zinc-700/60 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>초기화</span>
+          </button>
+          <button
+            type="submit"
+            className="inline-flex items-center justify-center space-x-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-750 text-white rounded text-sm font-medium transition-colors shadow-sm cursor-pointer"
+          >
+            <Search className="w-3.5 h-3.5" />
+            <span>검색</span>
+          </button>
+        </div>
       </div>
     </form>
   );
