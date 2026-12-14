@@ -1,7 +1,10 @@
 package com.interviewroom.global.exception;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import java.util.List;
 
+@Schema(description = "애플리케이션 오류 응답")
 public class ErrorResponse {
 
     private final int status;
@@ -22,14 +25,17 @@ public class ErrorResponse {
         return new ErrorResponse(status, message, errors);
     }
 
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
     public int getStatus() {
         return status;
     }
 
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
     public String getMessage() {
         return message;
     }
 
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "필드별 검증 오류 목록. 필드 오류가 없으면 빈 배열")
     public List<FieldErrorResponse> getErrors() {
         return errors;
     }
@@ -44,10 +50,12 @@ public class ErrorResponse {
             this.message = message;
         }
 
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         public String getField() {
             return field;
         }
 
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         public String getMessage() {
             return message;
         }
