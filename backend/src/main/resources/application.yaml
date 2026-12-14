@@ -24,3 +24,7 @@ spring:
 logging:
   level:
     org.hibernate.SQL: debug
+
+springdoc:
+  default-produces-media-type: application/json
+  override-with-generic-response: false
