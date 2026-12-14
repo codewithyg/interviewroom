@@ -1,7 +1,11 @@
 import React from 'react';
 import { REVIEW_STATUS_LABELS, type ReviewStatus } from '../../features/questions/types/question';
+import {
+  LEARNING_MATERIAL_TYPE_LABELS,
+  type LearningMaterialType,
+} from '../../features/learning-materials/types/learningMaterial';
 
-type BadgeType = 'category' | 'difficulty' | 'type' | 'reviewStatus';
+type BadgeType = 'category' | 'difficulty' | 'type' | 'reviewStatus' | 'learningMaterialType';
 
 interface BadgeProps {
   type: BadgeType;
@@ -60,6 +64,18 @@ export const Badge: React.FC<BadgeProps> = ({ type, value }) => {
           default:
             return 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20';
         }
+      case 'learningMaterialType':
+        switch (value) {
+          case 'BOOK':
+            return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
+          case 'LECTURE':
+            return 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20';
+          case 'DOCUMENT':
+            return 'bg-sky-500/10 text-sky-400 border-sky-500/20';
+          case 'OTHER':
+          default:
+            return 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20';
+        }
       default:
         return 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20';
     }
@@ -68,7 +84,9 @@ export const Badge: React.FC<BadgeProps> = ({ type, value }) => {
   const displayLabel =
     type === 'reviewStatus'
       ? REVIEW_STATUS_LABELS[value as ReviewStatus] || value
-      : value;
+      : type === 'learningMaterialType'
+        ? LEARNING_MATERIAL_TYPE_LABELS[value as LearningMaterialType] || value
+        : value;
 
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border uppercase tracking-wider whitespace-nowrap ${getStyles()}`}>

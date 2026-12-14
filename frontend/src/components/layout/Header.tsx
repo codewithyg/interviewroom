@@ -16,6 +16,8 @@ export const Header: React.FC<HeaderProps> = ({ questionsCount }) => {
     if (path === '/questions/new') return 'Create Question';
     if (path.endsWith('/edit')) return 'Edit Question';
     if (path.startsWith('/questions/')) return 'Question Detail';
+    if (path === '/learning-materials') return 'Learning Materials';
+    if (path === '/learning-materials/new') return 'Create Learning Material';
     return 'InterviewRoom';
   };
 
@@ -24,7 +26,7 @@ export const Header: React.FC<HeaderProps> = ({ questionsCount }) => {
       <div className="flex items-center space-x-3">
         <span className="text-zinc-500 font-mono text-sm">~/</span>
         <h1 className="text-sm font-semibold tracking-tight text-zinc-100 font-mono">
-          {getPageTitle().toLowerCase().replace(' ', '_')}
+          {getPageTitle().toLowerCase().replace(/\s+/g, '_')}
         </h1>
       </div>
 

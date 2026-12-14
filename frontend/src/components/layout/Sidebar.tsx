@@ -1,12 +1,13 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, FileText, PlusCircle, Terminal, HelpCircle } from 'lucide-react';
+import { LayoutDashboard, FileText, PlusCircle, BookOpen, Terminal, HelpCircle } from 'lucide-react';
 
 export const Sidebar: React.FC = () => {
   const menuItems = [
     { path: '/', name: 'Dashboard', icon: LayoutDashboard },
     { path: '/questions', name: 'Questions', icon: FileText },
     { path: '/questions/new', name: 'New Question', icon: PlusCircle },
+    { path: '/learning-materials', name: '학습 자료', icon: BookOpen },
   ];
 
   return (
