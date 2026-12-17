@@ -8,6 +8,10 @@ import { QuestionListPage } from '../features/questions/pages/QuestionListPage';
 import { QuestionDetailPage } from '../features/questions/pages/QuestionDetailPage';
 import { QuestionCreatePage } from '../features/questions/pages/QuestionCreatePage';
 import { QuestionEditPage } from '../features/questions/pages/QuestionEditPage';
+import { LearningMaterialListPage } from '../features/learning-materials/pages/LearningMaterialListPage';
+import { LearningMaterialCreatePage } from '../features/learning-materials/pages/LearningMaterialCreatePage';
+import { LearningMaterialDetailPage } from '../features/learning-materials/pages/LearningMaterialDetailPage';
+import { LearningMaterialEditPage } from '../features/learning-materials/pages/LearningMaterialEditPage';
 
 export interface QuestionsContextType {
   questions: InterviewQuestionListItem[];
@@ -77,6 +81,26 @@ const App: React.FC = () => {
           <Route
             path="/questions/:id/edit"
             element={<QuestionEditPage />}
+          />
+          {/* Learning Material List route */}
+          <Route
+            path="/learning-materials"
+            element={<LearningMaterialListPage />}
+          />
+          {/* Learning Material Create route */}
+          <Route
+            path="/learning-materials/new"
+            element={<LearningMaterialCreatePage />}
+          />
+          {/* Learning Material Detail route */}
+          <Route
+            path="/learning-materials/:id"
+            element={<LearningMaterialDetailPage />}
+          />
+          {/* Learning Material Edit route */}
+          <Route
+            path="/learning-materials/:id/edit"
+            element={<LearningMaterialEditPage />}
           />
         </Route>
       </Routes>
