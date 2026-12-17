@@ -5,7 +5,6 @@ import com.interviewroom.question.domain.Difficulty;
 import com.interviewroom.question.domain.InterviewQuestion;
 import com.interviewroom.question.domain.QuestionType;
 import com.interviewroom.question.domain.ReviewStatus;
-import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalDateTime;
 
@@ -51,7 +50,6 @@ public class QuestionListResponse {
         return questionType;
     }
 
-    @Schema(description = "시간대 오프셋이 없는 등록 시각", implementation = String.class, example = "2026-06-01T10:00:00")
     public LocalDateTime getCreateAt() {
         return createAt;
     }

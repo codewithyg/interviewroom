@@ -71,18 +71,6 @@ Spring Boot Backend
 
 MySQL은 개인 홈서버의 VM에서 Docker 컨테이너로 실행하고 있습니다.
 
-## API 문서 (Swagger)
-
-저장소 루트에서 메모리 H2 프로필로 백엔드를 실행합니다.
-
-```powershell
-cd backend
-.\gradlew.bat bootRun --args="--spring.profiles.active=h2 --spring.datasource.url=jdbc:h2:mem:interviewroom-swagger"
-```
-
-- [Swagger UI](http://localhost:8080/swagger-ui.html)에서 `Interview Question` 태그의 질문 관리·탐색·복습 API와 `Learning Material` 태그의 자료 관리·연결 API를 확인할 수 있습니다. 엔드포인트를 열고 **Try it out**으로 요청을 실행할 수 있습니다.
-- [OpenAPI JSON](http://localhost:8080/v3/api-docs)에서 V1~V4의 엔드포인트와 스키마를 확인할 수 있습니다. V1~V4는 기능 버전이며 실제 요청 경로는 `/api/v1`으로 시작합니다.
-
 ## ✅ Verification
 
 - Postman을 통한 질문 CRUD API 요청 및 응답 확인
