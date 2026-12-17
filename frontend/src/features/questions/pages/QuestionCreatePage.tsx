@@ -40,7 +40,7 @@ export const QuestionCreatePage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-4xl w-full mx-auto">
       {/* Top Navigation / Breadcrumb */}
       <div className="flex items-center space-x-2 text-xs font-mono text-zinc-550">
         <Link to="/questions" className="hover:text-zinc-300 transition-colors">QUESTIONS</Link>

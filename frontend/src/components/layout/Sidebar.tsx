@@ -4,9 +4,9 @@ import { LayoutDashboard, FileText, PlusCircle, BookOpen, Terminal, HelpCircle }
 
 export const Sidebar: React.FC = () => {
   const menuItems = [
-    { path: '/', name: 'Dashboard', icon: LayoutDashboard },
-    { path: '/questions', name: 'Questions', icon: FileText },
-    { path: '/questions/new', name: 'New Question', icon: PlusCircle },
+    { path: '/', name: '대시보드', icon: LayoutDashboard },
+    { path: '/questions', name: '면접 질문', icon: FileText },
+    { path: '/questions/new', name: '질문 등록', icon: PlusCircle },
     { path: '/learning-materials', name: '학습 자료', icon: BookOpen },
   ];
 
@@ -23,7 +23,7 @@ export const Sidebar: React.FC = () => {
       {/* Navigation Menu */}
       <nav className="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto">
         <div className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest px-3 mb-2">
-          Management
+          관리
         </div>
         {menuItems.map((item) => {
           const Icon = item.icon;

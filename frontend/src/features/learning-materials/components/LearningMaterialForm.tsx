@@ -114,7 +114,7 @@ export const LearningMaterialForm: React.FC<LearningMaterialFormProps> = ({
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="space-y-6 max-w-4xl bg-zinc-900 border border-zinc-800 rounded-lg p-6 md:p-8"
+      className="space-y-6 bg-zinc-900 border border-zinc-800 rounded-lg p-6 md:p-8"
     >
       {/* Submit Server Error */}
       {submitError && (

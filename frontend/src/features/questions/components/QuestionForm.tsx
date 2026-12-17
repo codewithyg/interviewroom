@@ -63,7 +63,7 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 max-w-4xl bg-zinc-900 border border-zinc-800 rounded-lg p-6 md:p-8">
+    <form onSubmit={handleSubmit} className="space-y-6 bg-zinc-900 border border-zinc-800 rounded-lg p-6 md:p-8">
       {/* Submit Server Error */}
       {submitError && (
         <div className="bg-red-950/20 border border-red-900/30 p-4 rounded-md text-red-400 text-xs font-mono">
