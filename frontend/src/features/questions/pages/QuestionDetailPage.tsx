@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate, useOutletContext } from 'react-router-dom
 import { ArrowLeft, Edit2, Trash2, Calendar, Clock, Terminal, AlertCircle, Star, History } from 'lucide-react';
 import type { QuestionsContextType } from '../../../app/App';
 import { Badge } from '../../../components/ui/Badge';
+import { QuestionLearningMaterialsSection } from '../components/QuestionLearningMaterialsSection';
 import {
   getQuestion,
   deleteQuestion as deleteQuestionApi,
@@ -279,6 +280,9 @@ export const QuestionDetailPage: React.FC = () => {
           </Link>
         </div>
       </div>
+
+      {/* Learning Materials Section */}
+      <QuestionLearningMaterialsSection questionId={question.id} />
     </div>
   );
 };

@@ -129,3 +129,58 @@ export async function deleteLearningMaterial(materialId: number): Promise<void> 
   });
   await handleResponse<void>(response);
 }
+
+/**
+ * 6. 질문에 연결된 학습 자료 목록 조회 (GET /questions/{questionId}/learning-materials)
+ */
+export async function getQuestionLearningMaterials(
+  questionId: number,
+  signal?: AbortSignal
+): Promise<LearningMaterial[]> {
+  const response = await fetch(`${BASE_URL}/questions/${questionId}/learning-materials`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    signal,
+  });
+  return handleResponse<LearningMaterial[]>(response);
+}
+
+/**
+ * 7. 질문에 학습 자료 연결 (PUT /questions/{questionId}/learning-materials/{materialId})
+ */
+export async function linkQuestionLearningMaterial(
+  questionId: number,
+  materialId: number
+): Promise<void> {
+  const response = await fetch(
+    `${BASE_URL}/questions/${questionId}/learning-materials/${materialId}`,
+    {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    }
+  );
+  await handleResponse<void>(response);
+}
+
+/**
+ * 8. 질문에서 학습 자료 연결 해제 (DELETE /questions/{questionId}/learning-materials/{materialId})
+ */
+export async function unlinkQuestionLearningMaterial(
+  questionId: number,
+  materialId: number
+): Promise<void> {
+  const response = await fetch(
+    `${BASE_URL}/questions/${questionId}/learning-materials/${materialId}`,
+    {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    }
+  );
+  await handleResponse<void>(response);
+}
