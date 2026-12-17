@@ -28,8 +28,8 @@ export const QuestionSummaryCards: React.FC<QuestionSummaryCardsProps> = ({ ques
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
       {/* Category Stats */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-6">
-        <h3 className="text-sm font-semibold tracking-wider uppercase text-zinc-400 mb-4">
-          Questions by Category
+        <h3 className="text-sm font-semibold text-zinc-400 mb-4">
+          카테고리별 질문
         </h3>
         <div className="space-y-3.5">
           {categoryStats.map(({ category, count }) => {
@@ -61,8 +61,8 @@ export const QuestionSummaryCards: React.FC<QuestionSummaryCardsProps> = ({ ques
       {/* Difficulty Stats */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-6 flex flex-col justify-between">
         <div>
-          <h3 className="text-sm font-semibold tracking-wider uppercase text-zinc-400 mb-4">
-            Questions by Difficulty
+          <h3 className="text-sm font-semibold text-zinc-400 mb-4">
+            난이도별 질문
           </h3>
           <div className="grid grid-cols-3 gap-4">
             {difficultyStats.map(({ difficulty, count }) => {
@@ -94,9 +94,9 @@ export const QuestionSummaryCards: React.FC<QuestionSummaryCardsProps> = ({ ques
         </div>
 
         {/* Small System Note */}
-        <div className="mt-6 border-t border-zinc-800/60 pt-4 text-[11px] text-zinc-500 font-mono flex items-center justify-between">
-          <span>System Matrix Status</span>
-          <span className="text-indigo-400">READY</span>
+        <div className="mt-6 border-t border-zinc-800/60 pt-4 text-[11px] text-zinc-500 flex items-center justify-between">
+          <span>집계 상태</span>
+          <span className="text-indigo-400">준비 완료</span>
         </div>
       </div>
     </div>

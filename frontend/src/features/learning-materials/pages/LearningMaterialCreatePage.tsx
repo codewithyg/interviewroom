@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { createLearningMaterial, LearningMaterialApiError } from '../api/learningMaterialApi';
+import { createLearningMaterial } from '../api/learningMaterialApi';
 import { LearningMaterialForm } from '../components/LearningMaterialForm';
 import type { LearningMaterialCreateRequest } from '../types/learningMaterial';
+import { extractFormErrors } from '../../../lib/api';
 
 type FormField = 'title' | 'type' | 'url' | 'note';
+const MATERIAL_FORM_FIELDS: readonly FormField[] = ['title', 'type', 'url', 'note'];
 
 export const LearningMaterialCreatePage: React.FC = () => {
   const navigate = useNavigate();
@@ -21,23 +23,13 @@ export const LearningMaterialCreatePage: React.FC = () => {
       await createLearningMaterial(data);
       navigate('/learning-materials');
     } catch (err) {
-      if (err instanceof LearningMaterialApiError) {
-        setSubmitError(err.message);
-        const mappedErrors: Partial<Record<FormField, string>> = {};
-        for (const fieldError of err.errors) {
-          if (
-            fieldError.field === 'title' ||
-            fieldError.field === 'type' ||
-            fieldError.field === 'url' ||
-            fieldError.field === 'note'
-          ) {
-            mappedErrors[fieldError.field] = fieldError.message;
-          }
-        }
-        setServerErrors(mappedErrors);
-      } else {
-        setSubmitError(err instanceof Error ? err.message : '학습 자료를 등록하는 도중 오류가 발생했습니다.');
-      }
+      const parsed = extractFormErrors(
+        err,
+        MATERIAL_FORM_FIELDS,
+        '학습 자료를 등록하는 도중 오류가 발생했습니다.'
+      );
+      setServerErrors(parsed.fieldErrors);
+      setSubmitError(parsed.submitError);
     } finally {
       setIsSubmitting(false);
     }
@@ -50,17 +42,17 @@ export const LearningMaterialCreatePage: React.FC = () => {
   return (
     <div className="space-y-6 max-w-4xl w-full mx-auto">
       {/* Top Navigation / Breadcrumb */}
-      <div className="flex items-center space-x-2 text-xs font-mono text-zinc-500">
+      <div className="flex items-center space-x-2 text-xs text-zinc-500">
         <Link to="/learning-materials" className="hover:text-zinc-300 transition-colors">
-          LEARNING_MATERIALS
+          학습 자료
         </Link>
         <span>/</span>
-        <span className="text-zinc-400">NEW_MATERIAL</span>
+        <span className="text-zinc-400">학습 자료 등록</span>
       </div>
 
       <div className="space-y-1">
         <h2 className="text-xl font-bold tracking-tight text-zinc-100">
-          Create New Learning Material
+          학습 자료 등록
         </h2>
         <p className="text-xs text-zinc-400">
           새로운 학습 자료를 등록해 목록에서 관리합니다.
@@ -73,6 +65,8 @@ export const LearningMaterialCreatePage: React.FC = () => {
         isSubmitting={isSubmitting}
         submitError={submitError}
         serverErrors={serverErrors}
+        submitLabel="등록"
+        submittingLabel="등록 중..."
       />
     </div>
   );

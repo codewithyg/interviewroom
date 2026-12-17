@@ -17,6 +17,8 @@ interface LearningMaterialFormProps {
   isSubmitting?: boolean;
   submitError?: string | null;
   serverErrors?: FormErrors;
+  submitLabel?: string;
+  submittingLabel?: string;
 }
 
 const MAX_TITLE_LENGTH = 255;
@@ -39,6 +41,8 @@ export const LearningMaterialForm: React.FC<LearningMaterialFormProps> = ({
   isSubmitting = false,
   submitError = null,
   serverErrors,
+  submitLabel = '저장',
+  submittingLabel = '저장 중...',
 }) => {
   const [title, setTitle] = useState(initialData?.title || '');
   const [type, setType] = useState<LearningMaterialType>(initialData?.type || 'BOOK');
@@ -102,6 +106,7 @@ export const LearningMaterialForm: React.FC<LearningMaterialFormProps> = ({
       return;
     }
 
+    setErrors({});
     onSubmit({
       title: trimmedTitle,
       type,
@@ -128,9 +133,9 @@ export const LearningMaterialForm: React.FC<LearningMaterialFormProps> = ({
         <div className="flex items-center justify-between">
           <label
             htmlFor="material-title"
-            className="block text-xs font-mono font-semibold uppercase tracking-wider text-zinc-400"
+            className="block text-xs font-semibold text-zinc-400"
           >
-            Title <span className="text-red-500">*</span>
+            제목 <span className="text-red-500">*</span>
           </label>
           <span className="text-[11px] font-mono text-zinc-500">
             {title.trim().length} / {MAX_TITLE_LENGTH}
@@ -158,9 +163,9 @@ export const LearningMaterialForm: React.FC<LearningMaterialFormProps> = ({
         <div className="space-y-2">
           <label
             htmlFor="material-type"
-            className="block text-xs font-mono font-semibold uppercase tracking-wider text-zinc-400"
+            className="block text-xs font-semibold text-zinc-400"
           >
-            Type <span className="text-red-500">*</span>
+            유형 <span className="text-red-500">*</span>
           </label>
           <select
             id="material-type"
@@ -176,7 +181,7 @@ export const LearningMaterialForm: React.FC<LearningMaterialFormProps> = ({
           >
             {LEARNING_MATERIAL_TYPES.map((materialType) => (
               <option key={materialType} value={materialType}>
-                {LEARNING_MATERIAL_TYPE_LABELS[materialType]} ({materialType})
+                {LEARNING_MATERIAL_TYPE_LABELS[materialType]}
               </option>
             ))}
           </select>
@@ -186,9 +191,9 @@ export const LearningMaterialForm: React.FC<LearningMaterialFormProps> = ({
         <div className="space-y-2 md:col-span-2">
           <label
             htmlFor="material-url"
-            className="block text-xs font-mono font-semibold uppercase tracking-wider text-zinc-400"
+            className="block text-xs font-semibold text-zinc-400"
           >
-            URL <span className="text-zinc-600 font-normal normal-case">(선택, http/https)</span>
+            URL <span className="text-zinc-600 font-normal">(선택, http/https)</span>
           </label>
           <input
             id="material-url"
@@ -213,9 +218,9 @@ export const LearningMaterialForm: React.FC<LearningMaterialFormProps> = ({
         <div className="flex items-center justify-between">
           <label
             htmlFor="material-note"
-            className="block text-xs font-mono font-semibold uppercase tracking-wider text-zinc-400"
+            className="block text-xs font-semibold text-zinc-400"
           >
-            Note <span className="text-zinc-600 font-normal normal-case">(선택)</span>
+            메모 <span className="text-zinc-600 font-normal">(선택)</span>
           </label>
           <span className="text-[11px] font-mono text-zinc-500">
             {note.trim().length} / {MAX_NOTE_LENGTH}
@@ -246,14 +251,14 @@ export const LearningMaterialForm: React.FC<LearningMaterialFormProps> = ({
           disabled={isSubmitting}
           className="px-4 py-2 border border-zinc-800 hover:bg-zinc-800 hover:text-zinc-100 rounded text-sm font-medium text-zinc-400 transition-colors duration-150 disabled:opacity-50 cursor-pointer"
         >
-          Cancel
+          취소
         </button>
         <button
           type="submit"
           disabled={isSubmitting}
           className="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white rounded text-sm font-medium shadow transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
         >
-          {isSubmitting ? 'Saving...' : 'Save Material'}
+          {isSubmitting ? submittingLabel : submitLabel}
         </button>
       </div>
     </form>

@@ -2,8 +2,11 @@ import React, { useState } from 'react';
 import { Search, RotateCcw, Star } from 'lucide-react';
 import {
   CATEGORIES,
+  CATEGORY_LABELS,
   DIFFICULTIES,
+  DIFFICULTY_LABELS,
   QUESTION_TYPES,
+  QUESTION_TYPE_LABELS,
   REVIEW_STATUSES,
   REVIEW_STATUS_LABELS,
   type ReviewStatus,
@@ -14,27 +17,6 @@ interface QuestionSearchFilterProps {
   onSearch: (condition: QuestionSearchCondition) => void;
   onReset: () => void;
 }
-
-const CATEGORY_LABELS: Record<string, string> = {
-  JAVA: 'JAVA',
-  SPRING: 'SPRING',
-  JPA: 'JPA',
-  DATABASE: 'DATABASE',
-  NETWORK: 'NETWORK',
-  OS: 'OS',
-  PROJECT: 'PROJECT',
-};
-
-const DIFFICULTY_LABELS: Record<string, string> = {
-  EASY: '쉬움',
-  NORMAL: '보통',
-  HARD: '어려움',
-};
-
-const TYPE_LABELS: Record<string, string> = {
-  EXPECTED: '예상 질문',
-  ACTUAL: '실제 질문',
-};
 
 const EMPTY_CONDITION: QuestionSearchCondition = {
   keyword: '',
@@ -129,7 +111,7 @@ export const QuestionSearchFilter: React.FC<QuestionSearchFilterProps> = ({
             <option value="">전체</option>
             {CATEGORIES.map((cat) => (
               <option key={cat} value={cat}>
-                {CATEGORY_LABELS[cat] || cat}
+                {CATEGORY_LABELS[cat]}
               </option>
             ))}
           </select>
@@ -150,7 +132,7 @@ export const QuestionSearchFilter: React.FC<QuestionSearchFilterProps> = ({
             <option value="">전체</option>
             {DIFFICULTIES.map((diff) => (
               <option key={diff} value={diff}>
-                {DIFFICULTY_LABELS[diff] || diff}
+                {DIFFICULTY_LABELS[diff]}
               </option>
             ))}
           </select>
@@ -171,7 +153,7 @@ export const QuestionSearchFilter: React.FC<QuestionSearchFilterProps> = ({
             <option value="">전체</option>
             {QUESTION_TYPES.map((t) => (
               <option key={t} value={t}>
-                {TYPE_LABELS[t] || t}
+                {QUESTION_TYPE_LABELS[t]}
               </option>
             ))}
           </select>

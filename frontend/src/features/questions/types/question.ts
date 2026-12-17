@@ -76,6 +76,27 @@ export const DIFFICULTIES = ['EASY', 'NORMAL', 'HARD'] as const;
 export const QUESTION_TYPES = ['EXPECTED', 'ACTUAL'] as const;
 export const REVIEW_STATUSES = ['NOT_REVIEWED', 'NEEDS_REVIEW', 'REVIEWED'] as const;
 
+export const CATEGORY_LABELS: Record<Category, string> = {
+  JAVA: 'Java',
+  SPRING: 'Spring',
+  JPA: 'JPA',
+  DATABASE: '데이터베이스',
+  NETWORK: '네트워크',
+  OS: '운영체제',
+  PROJECT: '프로젝트',
+};
+
+export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
+  EASY: '쉬움',
+  NORMAL: '보통',
+  HARD: '어려움',
+};
+
+export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
+  EXPECTED: '예상 질문',
+  ACTUAL: '실제 질문',
+};
+
 export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
   NOT_REVIEWED: '미복습',
   NEEDS_REVIEW: '다시 볼 질문',

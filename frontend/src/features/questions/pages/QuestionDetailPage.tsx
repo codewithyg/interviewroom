@@ -1,9 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, Link, useNavigate, useOutletContext } from 'react-router-dom';
-import { ArrowLeft, Edit2, Trash2, Calendar, Clock, Terminal, AlertCircle, Star, History } from 'lucide-react';
+import { ArrowLeft, Edit2, Trash2, Calendar, Clock, Terminal, Star, History } from 'lucide-react';
 import type { QuestionsContextType } from '../../../app/App';
 import { Badge } from '../../../components/ui/Badge';
+import { ResourceErrorState } from '../../../components/ResourceErrorState';
 import { QuestionLearningMaterialsSection } from '../components/QuestionLearningMaterialsSection';
+import { getUserErrorMessage, isNotFoundError } from '../../../lib/api';
 import {
   getQuestion,
   deleteQuestion as deleteQuestionApi,
@@ -23,45 +25,63 @@ export const QuestionDetailPage: React.FC = () => {
   const { refreshQuestions } = useOutletContext<QuestionsContextType>();
 
   const questionId = Number(id);
+  const isValidId = Number.isInteger(questionId) && questionId > 0;
   const [question, setQuestion] = useState<InterviewQuestionDetail | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<Error | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [isUpdatingFavorite, setIsUpdatingFavorite] = useState<boolean>(false);
   const [isUpdatingReviewStatus, setIsUpdatingReviewStatus] = useState<boolean>(false);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
 
-  useEffect(() => {
-    const fetchQuestion = async () => {
-      setIsLoading(true);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const fetchQuestion = useCallback(async () => {
+    if (!isValidId) {
+      setIsLoading(false);
+      setQuestion(null);
       setError(null);
-      try {
-        const data = await getQuestion(questionId);
-        setQuestion(data);
-      } catch (err) {
-        setError(err instanceof Error ? err : new Error('Failed to load question details'));
-      } finally {
+      return;
+    }
+
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    setIsLoading(true);
+    setError(null);
+    try {
+      const data = await getQuestion(questionId, controller.signal);
+      setQuestion(data);
+    } catch (err) {
+      if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+        return;
+      }
+      setError(err);
+    } finally {
+      if (!controller.signal.aborted) {
         setIsLoading(false);
       }
-    };
-
-    if (!isNaN(questionId)) {
-      fetchQuestion();
-    } else {
-      setIsLoading(false);
-      setError(new Error('Invalid question ID'));
     }
-  }, [questionId]);
+  }, [isValidId, questionId]);
+
+  useEffect(() => {
+    void fetchQuestion();
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, [fetchQuestion]);
 
   const handleDelete = async () => {
     if (window.confirm('정말로 이 질문을 삭제하시겠습니까?')) {
       setIsDeleting(true);
+      setActionError(null);
       try {
         await deleteQuestionApi(questionId);
         await refreshQuestions(); // Update global count
         navigate('/questions');
       } catch (err) {
-        alert(err instanceof Error ? err.message : '질문을 삭제하는 데 실패했습니다.');
+        setActionError(getUserErrorMessage(err, '질문을 삭제하는 데 실패했습니다.'));
         setIsDeleting(false);
       }
     }
@@ -114,26 +134,23 @@ export const QuestionDetailPage: React.FC = () => {
     return (
       <div className="flex flex-col items-center justify-center py-24 space-y-4">
         <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
-        <p className="text-zinc-400 text-xs font-mono uppercase tracking-wider">LOADING_QUESTION_DETAILS...</p>
+        <p className="text-zinc-400 text-xs">질문 상세 정보를 불러오는 중...</p>
       </div>
     );
   }
 
-  if (error || !question) {
+  if (!isValidId || error || !question) {
+    const isNotFound = !isValidId || isNotFoundError(error);
     return (
-      <div className="text-center py-16 space-y-4 max-w-md mx-auto">
-        <AlertCircle className="w-8 h-8 text-zinc-550 mx-auto" />
-        <p className="text-zinc-400 text-sm font-semibold">
-          {error ? error.message : '해당 질문을 찾을 수 없거나 이미 삭제되었습니다.'}
-        </p>
-        <Link
-          to="/questions"
-          className="inline-flex items-center space-x-2 text-xs font-mono text-indigo-400 hover:text-indigo-300"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>BACK_TO_QUESTIONS</span>
-        </Link>
-      </div>
+      <ResourceErrorState
+        isNotFound={isNotFound}
+        notFoundTitle="질문을 찾을 수 없음"
+        notFoundDescription="요청하신 질문을 찾을 수 없거나 이미 삭제되었습니다."
+        errorMessage={getUserErrorMessage(error, '질문 상세 정보를 불러오는 중 오류가 발생했습니다.')}
+        backTo="/questions"
+        backLabel="면접 질문 목록으로"
+        onRetry={() => void fetchQuestion()}
+      />
     );
   }
 
@@ -142,10 +159,10 @@ export const QuestionDetailPage: React.FC = () => {
       {/* Back navigation */}
       <Link
         to="/questions"
-        className="inline-flex items-center space-x-2 text-xs font-mono text-zinc-550 hover:text-zinc-300 transition-colors"
+        className="inline-flex items-center space-x-2 text-xs text-zinc-550 hover:text-zinc-300 transition-colors"
       >
         <ArrowLeft className="w-4 h-4" />
-        <span>BACK_TO_LIST</span>
+        <span>목록으로</span>
       </Link>
 
       {/* Main Detail Card */}
@@ -160,12 +177,12 @@ export const QuestionDetailPage: React.FC = () => {
           <div className="ml-auto flex flex-wrap items-center gap-4 text-xs font-mono text-zinc-500">
             <span className="flex items-center gap-1">
               <Calendar className="w-3.5 h-3.5" />
-              Created: {formatDate(question.createdAt)}
+              등록일: {formatDate(question.createdAt)}
             </span>
             {question.updatedAt !== question.createdAt && (
               <span className="flex items-center gap-1">
                 <Clock className="w-3.5 h-3.5" />
-                Updated: {formatDate(question.updatedAt)}
+                수정일: {formatDate(question.updatedAt)}
               </span>
             )}
           </div>
@@ -237,8 +254,8 @@ export const QuestionDetailPage: React.FC = () => {
 
         {/* Question Area */}
         <div className="space-y-2">
-          <span className="text-[10px] font-mono font-semibold uppercase tracking-widest text-indigo-400">
-            QUESTION
+          <span className="text-xs font-semibold text-indigo-400">
+            질문
           </span>
           <h2 className="text-lg md:text-xl font-bold text-zinc-100 tracking-tight leading-relaxed">
             {question.question}
@@ -248,12 +265,12 @@ export const QuestionDetailPage: React.FC = () => {
         {/* Answer Area */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-mono font-semibold uppercase tracking-widest text-emerald-400">
-              ANSWER / EXPLANATION
+            <span className="text-xs font-semibold text-emerald-400">
+              답변
             </span>
-            <div className="flex items-center space-x-1.5 text-zinc-600 font-mono text-[10px]">
+            <div className="flex items-center space-x-1.5 text-zinc-600 text-[10px]">
               <Terminal className="w-3.5 h-3.5" />
-              <span>MARKDOWN_PLAINTEXT</span>
+              <span>텍스트 / 마크다운</span>
             </div>
           </div>
           <div className="bg-zinc-950 border border-zinc-850 p-6 rounded-md font-mono text-sm leading-relaxed text-zinc-300 overflow-x-auto whitespace-pre-wrap">
@@ -266,17 +283,17 @@ export const QuestionDetailPage: React.FC = () => {
           <button
             onClick={handleDelete}
             disabled={isDeleting}
-            className="inline-flex items-center gap-1.5 px-4 py-2 border border-red-900/30 hover:border-red-500/50 hover:bg-red-950/20 active:bg-red-950/40 text-red-400 hover:text-red-300 rounded text-xs font-mono font-medium transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1.5 px-4 py-2 border border-red-900/30 hover:border-red-500/50 hover:bg-red-950/20 active:bg-red-950/40 text-red-400 hover:text-red-300 rounded text-xs font-medium transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>{isDeleting ? 'DELETING...' : 'DELETE'}</span>
+            <span>{isDeleting ? '삭제 중...' : '삭제'}</span>
           </button>
           <Link
             to={`/questions/${question.id}/edit`}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 active:bg-zinc-750 border border-zinc-700 hover:border-zinc-650 text-zinc-200 hover:text-zinc-100 rounded text-xs font-mono font-medium transition-all duration-150"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 active:bg-zinc-750 border border-zinc-700 hover:border-zinc-650 text-zinc-200 hover:text-zinc-100 rounded text-xs font-medium transition-all duration-150"
           >
             <Edit2 className="w-3.5 h-3.5" />
-            <span>EDIT_SOURCE</span>
+            <span>수정</span>
           </Link>
         </div>
       </div>

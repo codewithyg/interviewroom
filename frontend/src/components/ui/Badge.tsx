@@ -1,11 +1,21 @@
 import React from 'react';
-import { REVIEW_STATUS_LABELS, type ReviewStatus } from '../../features/questions/types/question';
 import {
-  LEARNING_MATERIAL_TYPE_LABELS,
-  type LearningMaterialType,
-} from '../../features/learning-materials/types/learningMaterial';
+  CATEGORY_LABELS,
+  DIFFICULTY_LABELS,
+  QUESTION_TYPE_LABELS,
+  REVIEW_STATUS_LABELS,
+} from '../../features/questions/types/question';
+import { LEARNING_MATERIAL_TYPE_LABELS } from '../../features/learning-materials/types/learningMaterial';
 
 type BadgeType = 'category' | 'difficulty' | 'type' | 'reviewStatus' | 'learningMaterialType';
+
+const BADGE_LABELS: Record<BadgeType, Record<string, string>> = {
+  category: CATEGORY_LABELS,
+  difficulty: DIFFICULTY_LABELS,
+  type: QUESTION_TYPE_LABELS,
+  reviewStatus: REVIEW_STATUS_LABELS,
+  learningMaterialType: LEARNING_MATERIAL_TYPE_LABELS,
+};
 
 interface BadgeProps {
   type: BadgeType;
@@ -81,15 +91,10 @@ export const Badge: React.FC<BadgeProps> = ({ type, value }) => {
     }
   };
 
-  const displayLabel =
-    type === 'reviewStatus'
-      ? REVIEW_STATUS_LABELS[value as ReviewStatus] || value
-      : type === 'learningMaterialType'
-        ? LEARNING_MATERIAL_TYPE_LABELS[value as LearningMaterialType] || value
-        : value;
+  const displayLabel = BADGE_LABELS[type][value] ?? value;
 
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border uppercase tracking-wider whitespace-nowrap ${getStyles()}`}>
+    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border whitespace-nowrap ${getStyles()}`}>
       {displayLabel}
     </span>
   );
