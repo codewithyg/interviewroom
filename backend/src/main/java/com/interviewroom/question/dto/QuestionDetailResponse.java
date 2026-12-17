@@ -5,7 +5,6 @@ import com.interviewroom.question.domain.Difficulty;
 import com.interviewroom.question.domain.InterviewQuestion;
 import com.interviewroom.question.domain.QuestionType;
 import com.interviewroom.question.domain.ReviewStatus;
-import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalDateTime;
 
@@ -61,7 +60,6 @@ public class QuestionDetailResponse {
         return questionType;
     }
 
-    @Schema(description = "시간대 오프셋이 없는 등록 시각", implementation = String.class, example = "2026-06-01T10:00:00")
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }
@@ -74,15 +72,10 @@ public class QuestionDetailResponse {
         return reviewStatus;
     }
 
-    @Schema(description = """
-            마지막으로 REVIEWED 상태에 진입한 서버 시각입니다. 처음에는 null입니다.
-            NOT_REVIEWED 또는 NEEDS_REVIEW에서 REVIEWED로 전환될 때 갱신됩니다.
-            """, implementation = String.class, types = {"string", "null"}, example = "2026-06-01T10:30:00")
     public LocalDateTime getLastReviewedAt() {
         return lastReviewedAt;
     }
 
-    @Schema(description = "시간대 오프셋이 없는 수정 시각", implementation = String.class, example = "2026-06-01T10:30:00")
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
     }
