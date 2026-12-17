@@ -59,7 +59,7 @@ export const DashboardPage: React.FC = () => {
         <div>
           <h2 className="text-xl font-bold tracking-tight text-zinc-100">면접 준비 현황</h2>
           <p className="text-xs text-zinc-400 mt-1">
-            면접 질문을 기록하고 난이도와 유형별로 정렬하여 완벽하게 면접에 대비하세요.
+            면접 질문을 기록하고 난이도와 유형으로 필터링해 보세요.
           </p>
         </div>
         <Link

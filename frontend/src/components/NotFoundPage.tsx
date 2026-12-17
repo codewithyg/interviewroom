@@ -12,7 +12,7 @@ export const NotFoundPage: React.FC = () => {
 
         <div className="space-y-2">
           <p className="text-xs font-mono uppercase tracking-widest text-indigo-400">
-            404 NOT_FOUND
+            404
           </p>
           <h2 className="text-xl font-bold tracking-tight text-zinc-100">
             페이지를 찾을 수 없습니다

@@ -184,7 +184,7 @@ export const QuestionListPage: React.FC = () => {
             <span>면접 질문</span>
             <span className="text-xs font-mono font-normal bg-zinc-900 border border-zinc-800 text-zinc-400 px-2 py-0.5 rounded-full">
               {pageData === null && isLoading
-                ? '로딩 중...'
+                ? '불러오는 중...'
                 : hasActiveFilter
                   ? `검색 결과 ${totalElements}건`
                   : `총 ${totalElements}건`}
