@@ -110,7 +110,7 @@ export const LearningMaterialDetailPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 max-w-4xl w-full mx-auto">
       {/* Back navigation */}
       <Link
         to="/learning-materials"
