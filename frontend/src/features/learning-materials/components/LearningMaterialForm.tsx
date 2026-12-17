@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   LEARNING_MATERIAL_TYPES,
   LEARNING_MATERIAL_TYPE_LABELS,
+  type LearningMaterial,
   type LearningMaterialCreateRequest,
   type LearningMaterialType,
 } from '../types/learningMaterial';
@@ -10,6 +11,7 @@ type FormField = 'title' | 'type' | 'url' | 'note';
 type FormErrors = Partial<Record<FormField, string>>;
 
 interface LearningMaterialFormProps {
+  initialData?: Partial<LearningMaterial>;
   onSubmit: (data: LearningMaterialCreateRequest) => void;
   onCancel: () => void;
   isSubmitting?: boolean;
@@ -31,17 +33,27 @@ function isValidHttpUrl(value: string): boolean {
 }
 
 export const LearningMaterialForm: React.FC<LearningMaterialFormProps> = ({
+  initialData,
   onSubmit,
   onCancel,
   isSubmitting = false,
   submitError = null,
   serverErrors,
 }) => {
-  const [title, setTitle] = useState('');
-  const [type, setType] = useState<LearningMaterialType>('BOOK');
-  const [url, setUrl] = useState('');
-  const [note, setNote] = useState('');
+  const [title, setTitle] = useState(initialData?.title || '');
+  const [type, setType] = useState<LearningMaterialType>(initialData?.type || 'BOOK');
+  const [url, setUrl] = useState(initialData?.url || '');
+  const [note, setNote] = useState(initialData?.note || '');
   const [errors, setErrors] = useState<FormErrors>({});
+
+  useEffect(() => {
+    if (initialData) {
+      setTitle(initialData.title || '');
+      setType(initialData.type || 'BOOK');
+      setUrl(initialData.url || '');
+      setNote(initialData.note || '');
+    }
+  }, [initialData]);
 
   useEffect(() => {
     if (serverErrors && Object.keys(serverErrors).length > 0) {

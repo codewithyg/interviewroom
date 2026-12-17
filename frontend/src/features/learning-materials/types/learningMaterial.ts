@@ -17,6 +17,8 @@ export interface LearningMaterialCreateRequest {
   note: string | null;
 }
 
+export type LearningMaterialUpdateRequest = LearningMaterialCreateRequest;
+
 export interface LearningMaterialFieldError {
   field: string;
   message: string;

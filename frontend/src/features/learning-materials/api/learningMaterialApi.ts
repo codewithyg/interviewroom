@@ -1,6 +1,7 @@
 import type {
   LearningMaterial,
   LearningMaterialCreateRequest,
+  LearningMaterialUpdateRequest,
   LearningMaterialErrorResponse,
   LearningMaterialFieldError,
 } from '../types/learningMaterial';
@@ -67,7 +68,24 @@ export async function getLearningMaterials(signal?: AbortSignal): Promise<Learni
 }
 
 /**
- * 2. 학습 자료 등록 (POST /learning-materials)
+ * 2. 학습 자료 상세 조회 (GET /learning-materials/{materialId})
+ */
+export async function getLearningMaterial(
+  materialId: number,
+  signal?: AbortSignal
+): Promise<LearningMaterial> {
+  const response = await fetch(`${BASE_URL}/learning-materials/${materialId}`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    signal,
+  });
+  return handleResponse<LearningMaterial>(response);
+}
+
+/**
+ * 3. 학습 자료 등록 (POST /learning-materials)
  */
 export async function createLearningMaterial(
   request: LearningMaterialCreateRequest
@@ -80,4 +98,34 @@ export async function createLearningMaterial(
     body: JSON.stringify(request),
   });
   return handleResponse<LearningMaterial>(response);
+}
+
+/**
+ * 4. 학습 자료 수정 (PATCH /learning-materials/{materialId})
+ */
+export async function updateLearningMaterial(
+  materialId: number,
+  request: LearningMaterialUpdateRequest
+): Promise<LearningMaterial> {
+  const response = await fetch(`${BASE_URL}/learning-materials/${materialId}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(request),
+  });
+  return handleResponse<LearningMaterial>(response);
+}
+
+/**
+ * 5. 학습 자료 삭제 (DELETE /learning-materials/{materialId})
+ */
+export async function deleteLearningMaterial(materialId: number): Promise<void> {
+  const response = await fetch(`${BASE_URL}/learning-materials/${materialId}`, {
+    method: 'DELETE',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+  });
+  await handleResponse<void>(response);
 }

@@ -14,10 +14,12 @@ export const Header: React.FC<HeaderProps> = ({ questionsCount }) => {
     if (path === '/') return 'Dashboard';
     if (path === '/questions') return 'Question List';
     if (path === '/questions/new') return 'Create Question';
-    if (path.endsWith('/edit')) return 'Edit Question';
-    if (path.startsWith('/questions/')) return 'Question Detail';
     if (path === '/learning-materials') return 'Learning Materials';
     if (path === '/learning-materials/new') return 'Create Learning Material';
+    if (path.startsWith('/learning-materials/') && path.endsWith('/edit')) return 'Edit Learning Material';
+    if (path.startsWith('/learning-materials/')) return 'Learning Material Detail';
+    if (path.endsWith('/edit')) return 'Edit Question';
+    if (path.startsWith('/questions/')) return 'Question Detail';
     return 'InterviewRoom';
   };
 

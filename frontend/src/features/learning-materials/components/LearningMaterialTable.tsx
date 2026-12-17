@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar } from 'lucide-react';
+import { Calendar, ExternalLink } from 'lucide-react';
 import type { LearningMaterial } from '../types/learningMaterial';
 import { Badge } from '../../../components/ui/Badge';
 
@@ -42,17 +42,24 @@ export const LearningMaterialTable: React.FC<LearningMaterialTableProps> = ({ ma
               <th className="py-3.5 px-6 font-semibold">제목</th>
               <th className="py-3.5 px-4 font-semibold text-center w-32">유형</th>
               <th className="py-3.5 px-6 font-semibold w-40">등록일</th>
+              <th className="py-3.5 px-6 font-semibold text-right w-32">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-800/60 text-sm">
             {materials.map((material) => (
-              <tr key={material.id} className="hover:bg-zinc-850/40 transition-colors duration-150">
+              <tr key={material.id} className="hover:bg-zinc-850/40 transition-colors duration-150 group">
                 <td className="py-4 px-4 font-mono text-xs text-zinc-500">
                   #{String(material.id).padStart(3, '0')}
                 </td>
                 <td className="py-4 px-6">
-                  <div className="max-w-xl text-zinc-200 font-medium truncate" title={material.title}>
-                    {material.title}
+                  <div className="max-w-xl">
+                    <Link
+                      to={`/learning-materials/${material.id}`}
+                      className="text-zinc-200 font-medium hover:text-indigo-400 transition-colors duration-150 block truncate"
+                      title={material.title}
+                    >
+                      {material.title}
+                    </Link>
                   </div>
                 </td>
                 <td className="py-4 px-4 text-center">
@@ -63,6 +70,15 @@ export const LearningMaterialTable: React.FC<LearningMaterialTableProps> = ({ ma
                     <Calendar className="w-3.5 h-3.5 text-zinc-600" />
                     {formatDate(material.createdAt)}
                   </span>
+                </td>
+                <td className="py-4 px-6 text-right whitespace-nowrap">
+                  <Link
+                    to={`/learning-materials/${material.id}`}
+                    className="inline-flex items-center gap-1 text-xs font-mono text-indigo-400 hover:text-indigo-300 font-medium bg-indigo-500/10 group-hover:bg-indigo-500/15 border border-indigo-500/20 px-2.5 py-1 rounded transition-colors duration-150"
+                  >
+                    <span>Inspect</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
                 </td>
               </tr>
             ))}
