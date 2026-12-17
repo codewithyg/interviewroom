@@ -7,13 +7,13 @@ import { QuestionSummaryCards } from '../components/QuestionSummaryCards';
 import { Badge } from '../../../components/ui/Badge';
 
 export const DashboardPage: React.FC = () => {
-  const { questions, isLoading, error } = useOutletContext<QuestionsContextType>();
+  const { questions, isLoading, error, refreshQuestions } = useOutletContext<QuestionsContextType>();
 
   if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center py-24 space-y-4">
         <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
-        <p className="text-zinc-400 text-xs font-mono uppercase tracking-wider">LOADING_DASHBOARD_DATA...</p>
+        <p className="text-zinc-400 text-xs">대시보드 데이터를 불러오는 중...</p>
       </div>
     );
   }
@@ -24,6 +24,13 @@ export const DashboardPage: React.FC = () => {
         <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
         <p className="text-red-400 text-sm font-semibold">데이터를 불러오는 중 오류가 발생했습니다.</p>
         <p className="text-zinc-500 text-xs font-mono whitespace-pre-wrap">{error.message}</p>
+        <button
+          type="button"
+          onClick={() => void refreshQuestions()}
+          className="mt-2 inline-flex items-center justify-center px-4 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium rounded border border-zinc-700 transition-colors cursor-pointer"
+        >
+          다시 시도
+        </button>
       </div>
     );
   }
@@ -50,38 +57,38 @@ export const DashboardPage: React.FC = () => {
       {/* Top Banner/Welcome */}
       <div className="bg-gradient-to-r from-indigo-950/20 via-zinc-900 to-zinc-900 border border-zinc-800 rounded-lg p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold tracking-tight text-zinc-100">Welcome back, developer.</h2>
+          <h2 className="text-xl font-bold tracking-tight text-zinc-100">면접 준비 현황</h2>
           <p className="text-xs text-zinc-400 mt-1">
             면접 질문을 기록하고 난이도와 유형별로 정렬하여 완벽하게 면접에 대비하세요.
           </p>
         </div>
         <Link
           to="/questions/new"
-          className="inline-flex items-center justify-center space-x-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white rounded text-sm font-medium transition-colors shadow-sm self-start md:self-auto font-mono"
+          className="inline-flex items-center justify-center space-x-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white rounded text-sm font-medium transition-colors shadow-sm self-start md:self-auto"
         >
           <Plus className="w-4 h-4" />
-          <span>NEW_QUESTION</span>
+          <span>질문 등록</span>
         </Link>
       </div>
 
       {/* Stats Cards Section */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <StatCard
-          title="Total Questions"
+          title="전체 질문"
           value={totalCount}
           description="전체 등록된 질문 건수"
           icon={FileText}
           iconColor="text-indigo-400"
         />
         <StatCard
-          title="Expected Questions"
+          title="예상 질문"
           value={expectedCount}
           description="출제 예상 질문"
           icon={HelpCircle}
           iconColor="text-sky-400"
         />
         <StatCard
-          title="Actual Questions"
+          title="실제 질문"
           value={actualCount}
           description="실제 면접 기출 질문"
           icon={AlertCircle}
@@ -95,14 +102,14 @@ export const DashboardPage: React.FC = () => {
       {/* Recent Questions Panel */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-6">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-semibold tracking-wider uppercase text-zinc-400">
-            Recent Questions
+          <h3 className="text-sm font-semibold text-zinc-400">
+            최근 등록 질문
           </h3>
           <Link
             to="/questions"
-            className="text-xs font-mono text-indigo-400 hover:text-indigo-300 flex items-center gap-1 font-medium transition-colors"
+            className="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1 font-medium transition-colors"
           >
-            <span>VIEW_ALL</span>
+            <span>전체 보기</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
@@ -143,9 +150,9 @@ export const DashboardPage: React.FC = () => {
                   </span>
                   <Link
                     to={`/questions/${q.id}`}
-                    className="text-xs text-zinc-400 hover:text-indigo-400 font-mono"
+                    className="text-xs text-zinc-400 hover:text-indigo-400"
                   >
-                    Inspect &rarr;
+                    상세 보기 &rarr;
                   </Link>
                 </div>
               </div>

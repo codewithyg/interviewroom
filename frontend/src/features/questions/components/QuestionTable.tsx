@@ -43,16 +43,15 @@ export const QuestionTable: React.FC<QuestionTableProps> = ({
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="bg-zinc-950/80 border-b border-zinc-800 text-xs font-mono uppercase tracking-wider text-zinc-400">
-              <th className="py-3.5 px-4 font-semibold text-center w-12">Fav</th>
-              <th className="py-3.5 px-4 font-semibold">ID</th>
-              <th className="py-3.5 px-6 font-semibold">Question</th>
-              <th className="py-3.5 px-4 font-semibold text-center">Category</th>
-              <th className="py-3.5 px-4 font-semibold text-center">Difficulty</th>
-              <th className="py-3.5 px-4 font-semibold text-center">Type</th>
-              <th className="py-3.5 px-4 font-semibold text-center">Review</th>
-              <th className="py-3.5 px-6 font-semibold">Created At</th>
-              <th className="py-3.5 px-6 font-semibold text-right">Actions</th>
+            <tr className="bg-zinc-950/80 border-b border-zinc-800 text-xs text-zinc-400">
+              <th className="py-3.5 px-4 font-semibold text-center w-16 whitespace-nowrap">즐겨찾기</th>
+              <th className="py-3.5 px-6 font-semibold whitespace-nowrap">질문</th>
+              <th className="py-3.5 px-4 font-semibold text-center whitespace-nowrap">카테고리</th>
+              <th className="py-3.5 px-4 font-semibold text-center whitespace-nowrap">난이도</th>
+              <th className="py-3.5 px-4 font-semibold text-center whitespace-nowrap">질문 유형</th>
+              <th className="py-3.5 px-4 font-semibold text-center whitespace-nowrap">복습 상태</th>
+              <th className="py-3.5 px-6 font-semibold whitespace-nowrap">등록일</th>
+              <th className="py-3.5 px-6 font-semibold text-right whitespace-nowrap">관리</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-800/60 text-sm">
@@ -79,9 +78,6 @@ export const QuestionTable: React.FC<QuestionTableProps> = ({
                       }`}
                     />
                   </button>
-                </td>
-                <td className="py-4 px-4 font-mono text-xs text-zinc-500">
-                  #{String(q.id).padStart(3, '0')}
                 </td>
                 <td className="py-4 px-6">
                   <div className="max-w-md lg:max-w-lg xl:max-w-xl">
@@ -115,9 +111,9 @@ export const QuestionTable: React.FC<QuestionTableProps> = ({
                 <td className="py-4 px-6 text-right whitespace-nowrap">
                   <Link
                     to={`/questions/${q.id}`}
-                    className="inline-flex items-center gap-1 text-xs font-mono text-indigo-400 hover:text-indigo-300 font-medium bg-indigo-500/10 group-hover:bg-indigo-500/15 border border-indigo-500/20 px-2.5 py-1 rounded transition-colors duration-150"
+                    className="inline-flex items-center gap-1 text-xs text-indigo-400 hover:text-indigo-300 font-medium bg-indigo-500/10 group-hover:bg-indigo-500/15 border border-indigo-500/20 px-2.5 py-1 rounded transition-colors duration-150"
                   >
-                    <span>Inspect</span>
+                    <span>상세 보기</span>
                     <ExternalLink className="w-3 h-3" />
                   </Link>
                 </td>

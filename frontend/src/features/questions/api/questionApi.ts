@@ -1,3 +1,4 @@
+import { apiRequest } from '../../../lib/api';
 import type {
   InterviewQuestionListItem,
   InterviewQuestionDetail,
@@ -8,8 +9,6 @@ import type {
 } from '../types/question';
 import type { QuestionSearchCondition, QuestionSort } from '../types/questionSearch';
 import { buildQuestionSearchParams } from '../utils/questionSearch';
-
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1';
 
 type RawQuestionListItem = Omit<InterviewQuestionListItem, 'createdAt' | 'favorite' | 'reviewStatus'> & {
   createdAt?: string;
@@ -40,49 +39,24 @@ function mapQuestionListItem(item: RawQuestionListItem): InterviewQuestionListIt
 }
 
 /**
- * API 에러 처리를 위한 헬퍼 함수
- */
-async function handleResponse<T>(response: Response): Promise<T> {
-  if (!response.ok) {
-    let errorMessage = `API Request failed with status ${response.status}`;
-    try {
-      const errorData = await response.json();
-      if (errorData && errorData.message) {
-        errorMessage = errorData.message;
-      }
-    } catch {
-      // JSON 파싱 실패 시 기본 상태 코드 메시지 사용
-    }
-    throw new Error(errorMessage);
-  }
-  
-  if (response.status === 204) {
-    return null as unknown as T;
-  }
-  
-  return response.json() as Promise<T>;
-}
-
-/**
  * 1. 질문 목록 조회 (GET /questions)
  */
 export async function getQuestions(condition?: QuestionSearchCondition): Promise<InterviewQuestionListItem[]> {
-  let url = `${BASE_URL}/questions`;
+  let path = '/questions';
   if (condition) {
     const params = buildQuestionSearchParams(condition);
     const queryString = params.toString();
     if (queryString) {
-      url = `${url}?${queryString}`;
+      path = `${path}?${queryString}`;
     }
   }
 
-  const response = await fetch(url, {
+  const items = await apiRequest<RawQuestionListItem[]>(path, {
     method: 'GET',
     headers: {
       'Content-Type': 'application/json',
     },
   });
-  const items = await handleResponse<RawQuestionListItem[]>(response);
   return items.map(mapQuestionListItem);
 }
 
@@ -103,7 +77,7 @@ export async function getQuestionsPage(
   params.set('page', String(page));
   params.set('size', String(size));
 
-  const response = await fetch(`${BASE_URL}/questions/page?${params.toString()}`, {
+  const data = await apiRequest<RawQuestionPageResponse>(`/questions/page?${params.toString()}`, {
     method: 'GET',
     headers: {
       'Content-Type': 'application/json',
@@ -111,7 +85,6 @@ export async function getQuestionsPage(
     signal,
   });
 
-  const data = await handleResponse<RawQuestionPageResponse>(response);
   return {
     ...data,
     items: (data.items ?? []).map(mapQuestionListItem),
@@ -121,28 +94,30 @@ export async function getQuestionsPage(
 /**
  * 2. 질문 상세 조회 (GET /questions/{questionId})
  */
-export async function getQuestion(questionId: number): Promise<InterviewQuestionDetail> {
-  const response = await fetch(`${BASE_URL}/questions/${questionId}`, {
+export async function getQuestion(
+  questionId: number,
+  signal?: AbortSignal
+): Promise<InterviewQuestionDetail> {
+  return apiRequest<InterviewQuestionDetail>(`/questions/${questionId}`, {
     method: 'GET',
     headers: {
       'Content-Type': 'application/json',
     },
+    signal,
   });
-  return handleResponse<InterviewQuestionDetail>(response);
 }
 
 /**
  * 3. 질문 등록 (POST /questions)
  */
 export async function createQuestion(request: QuestionCreateRequest): Promise<InterviewQuestionDetail> {
-  const response = await fetch(`${BASE_URL}/questions`, {
+  return apiRequest<InterviewQuestionDetail>('/questions', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(request),
   });
-  return handleResponse<InterviewQuestionDetail>(response);
 }
 
 /**
@@ -152,27 +127,25 @@ export async function updateQuestion(
   questionId: number,
   request: QuestionUpdateRequest
 ): Promise<InterviewQuestionDetail> {
-  const response = await fetch(`${BASE_URL}/questions/${questionId}`, {
+  return apiRequest<InterviewQuestionDetail>(`/questions/${questionId}`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(request),
   });
-  return handleResponse<InterviewQuestionDetail>(response);
 }
 
 /**
  * 5. 질문 삭제 (DELETE /questions/{questionId})
  */
 export async function deleteQuestion(questionId: number): Promise<void> {
-  const response = await fetch(`${BASE_URL}/questions/${questionId}`, {
+  await apiRequest<void>(`/questions/${questionId}`, {
     method: 'DELETE',
     headers: {
       'Content-Type': 'application/json',
     },
   });
-  await handleResponse<void>(response);
 }
 
 /**
@@ -182,14 +155,13 @@ export async function updateQuestionFavorite(
   questionId: number,
   favorite: boolean
 ): Promise<InterviewQuestionDetail> {
-  const response = await fetch(`${BASE_URL}/questions/${questionId}/favorite`, {
+  return apiRequest<InterviewQuestionDetail>(`/questions/${questionId}/favorite`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({ favorite }),
   });
-  return handleResponse<InterviewQuestionDetail>(response);
 }
 
 /**
@@ -199,12 +171,11 @@ export async function updateQuestionReviewStatus(
   questionId: number,
   reviewStatus: ReviewStatus
 ): Promise<InterviewQuestionDetail> {
-  const response = await fetch(`${BASE_URL}/questions/${questionId}/review-status`, {
+  return apiRequest<InterviewQuestionDetail>(`/questions/${questionId}/review-status`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({ reviewStatus }),
   });
-  return handleResponse<InterviewQuestionDetail>(response);
 }

@@ -1,11 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Edit2, Trash2, Calendar, Clock, ExternalLink, AlertCircle, FileText } from 'lucide-react';
+import { ArrowLeft, Edit2, Trash2, Calendar, Clock, ExternalLink, FileText } from 'lucide-react';
 import { Badge } from '../../../components/ui/Badge';
+import { ResourceErrorState } from '../../../components/ResourceErrorState';
 import {
   getLearningMaterial,
   deleteLearningMaterial as deleteLearningMaterialApi,
 } from '../api/learningMaterialApi';
+import { getUserErrorMessage, isNotFoundError } from '../../../lib/api';
 import type { LearningMaterial } from '../types/learningMaterial';
 
 export const LearningMaterialDetailPage: React.FC = () => {
@@ -13,44 +15,50 @@ export const LearningMaterialDetailPage: React.FC = () => {
   const navigate = useNavigate();
 
   const materialId = Number(id);
+  const isValidId = Number.isInteger(materialId) && materialId > 0;
   const [material, setMaterial] = useState<LearningMaterial | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<Error | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
 
-  useEffect(() => {
-    const controller = new AbortController();
+  const abortControllerRef = useRef<AbortController | null>(null);
 
-    const fetchMaterial = async () => {
-      setIsLoading(true);
-      setError(null);
-      try {
-        const data = await getLearningMaterial(materialId, controller.signal);
-        setMaterial(data);
-      } catch (err) {
-        if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
-          return;
-        }
-        setError(err instanceof Error ? err : new Error('학습 자료 상세 정보를 불러오는 데 실패했습니다.'));
-      } finally {
-        if (!controller.signal.aborted) {
-          setIsLoading(false);
-        }
-      }
-    };
-
-    if (!isNaN(materialId) && materialId > 0) {
-      void fetchMaterial();
-    } else {
+  const fetchMaterial = useCallback(async () => {
+    if (!isValidId) {
       setIsLoading(false);
-      setError(new Error('올바르지 않은 학습 자료 ID입니다.'));
+      setMaterial(null);
+      setError(null);
+      return;
     }
 
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    setIsLoading(true);
+    setError(null);
+    try {
+      const data = await getLearningMaterial(materialId, controller.signal);
+      setMaterial(data);
+    } catch (err) {
+      if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+        return;
+      }
+      setError(err);
+    } finally {
+      if (!controller.signal.aborted) {
+        setIsLoading(false);
+      }
+    }
+  }, [isValidId, materialId]);
+
+  useEffect(() => {
+    void fetchMaterial();
     return () => {
-      controller.abort();
+      abortControllerRef.current?.abort();
     };
-  }, [materialId]);
+  }, [fetchMaterial]);
 
   const handleDelete = async () => {
     if (!window.confirm('정말로 이 학습 자료를 삭제하시겠습니까?')) {
@@ -63,9 +71,7 @@ export const LearningMaterialDetailPage: React.FC = () => {
       await deleteLearningMaterialApi(materialId);
       navigate('/learning-materials');
     } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : '학습 자료를 삭제하는 데 실패했습니다.'
-      );
+      setActionError(getUserErrorMessage(err, '학습 자료를 삭제하는 데 실패했습니다.'));
       setIsDeleting(false);
     }
   };
@@ -84,28 +90,25 @@ export const LearningMaterialDetailPage: React.FC = () => {
     return (
       <div className="flex flex-col items-center justify-center py-24 space-y-4">
         <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
-        <p className="text-zinc-400 text-xs font-mono uppercase tracking-wider">
-          LOADING_LEARNING_MATERIAL_DETAILS...
+        <p className="text-zinc-400 text-xs">
+          학습 자료를 불러오는 중입니다...
         </p>
       </div>
     );
   }
 
-  if (error || !material) {
+  if (!isValidId || error || !material) {
+    const isNotFound = !isValidId || isNotFoundError(error);
     return (
-      <div className="text-center py-16 space-y-4 max-w-md mx-auto">
-        <AlertCircle className="w-8 h-8 text-zinc-500 mx-auto" />
-        <p className="text-zinc-400 text-sm font-semibold">
-          {error ? error.message : '해당 학습 자료를 찾을 수 없거나 이미 삭제되었습니다.'}
-        </p>
-        <Link
-          to="/learning-materials"
-          className="inline-flex items-center space-x-2 text-xs font-mono text-indigo-400 hover:text-indigo-300"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>BACK_TO_MATERIALS</span>
-        </Link>
-      </div>
+      <ResourceErrorState
+        isNotFound={isNotFound}
+        notFoundTitle="학습 자료를 찾을 수 없음"
+        notFoundDescription="요청하신 학습 자료를 찾을 수 없거나 이미 삭제되었습니다."
+        errorMessage={getUserErrorMessage(error, '학습 자료 상세 정보를 불러오는 중 오류가 발생했습니다.')}
+        backTo="/learning-materials"
+        backLabel="학습 자료 목록으로"
+        onRetry={() => void fetchMaterial()}
+      />
     );
   }
 
@@ -114,11 +117,17 @@ export const LearningMaterialDetailPage: React.FC = () => {
       {/* Back navigation */}
       <Link
         to="/learning-materials"
-        className="inline-flex items-center space-x-2 text-xs font-mono text-zinc-500 hover:text-zinc-300 transition-colors"
+        className="inline-flex items-center space-x-2 text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
       >
         <ArrowLeft className="w-4 h-4" />
-        <span>BACK_TO_LIST</span>
+        <span>목록으로</span>
       </Link>
+
+      <div className="space-y-1">
+        <h2 className="text-xl font-bold tracking-tight text-zinc-100">
+          학습 자료 상세
+        </h2>
+      </div>
 
       {/* Main Detail Card */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-6 md:p-8 space-y-6 shadow-sm">
@@ -132,11 +141,11 @@ export const LearningMaterialDetailPage: React.FC = () => {
           <div className="ml-auto flex flex-wrap items-center gap-4 text-xs font-mono text-zinc-500">
             <span className="flex items-center gap-1">
               <Calendar className="w-3.5 h-3.5" />
-              Created: {formatDate(material.createdAt)}
+              등록일: {formatDate(material.createdAt)}
             </span>
             <span className="flex items-center gap-1">
               <Clock className="w-3.5 h-3.5" />
-              Updated: {formatDate(material.updatedAt)}
+              수정일: {formatDate(material.updatedAt)}
             </span>
           </div>
         </div>
@@ -149,17 +158,17 @@ export const LearningMaterialDetailPage: React.FC = () => {
 
         {/* Title Area */}
         <div className="space-y-2">
-          <span className="text-[10px] font-mono font-semibold uppercase tracking-widest text-indigo-400">
-            TITLE
+          <span className="text-xs font-semibold text-indigo-400">
+            제목
           </span>
-          <h2 className="text-lg md:text-xl font-bold text-zinc-100 tracking-tight leading-relaxed">
+          <h3 className="text-lg md:text-xl font-bold text-zinc-100 tracking-tight leading-relaxed">
             {material.title}
-          </h2>
+          </h3>
         </div>
 
         {/* URL Area */}
         <div className="space-y-2">
-          <span className="text-[10px] font-mono font-semibold uppercase tracking-widest text-sky-400">
+          <span className="text-xs font-semibold text-sky-400">
             URL
           </span>
           {material.url ? (
@@ -175,19 +184,19 @@ export const LearningMaterialDetailPage: React.FC = () => {
               </a>
             </div>
           ) : (
-            <p className="text-xs font-mono text-zinc-500">등록된 URL이 없습니다.</p>
+            <p className="text-xs text-zinc-500">등록된 URL이 없습니다.</p>
           )}
         </div>
 
         {/* Note Area */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-mono font-semibold uppercase tracking-widest text-emerald-400">
-              NOTE / REFERENCE
+            <span className="text-xs font-semibold text-emerald-400">
+              메모
             </span>
-            <div className="flex items-center space-x-1.5 text-zinc-600 font-mono text-[10px]">
+            <div className="flex items-center space-x-1.5 text-zinc-600 text-[10px]">
               <FileText className="w-3.5 h-3.5" />
-              <span>PLAINTEXT</span>
+              <span>일반 텍스트</span>
             </div>
           </div>
           {material.note ? (
@@ -195,7 +204,7 @@ export const LearningMaterialDetailPage: React.FC = () => {
               {material.note}
             </div>
           ) : (
-            <p className="text-xs font-mono text-zinc-500">등록된 참고 메모가 없습니다.</p>
+            <p className="text-xs text-zinc-500">등록된 참고 메모가 없습니다.</p>
           )}
         </div>
 
@@ -205,17 +214,17 @@ export const LearningMaterialDetailPage: React.FC = () => {
             type="button"
             onClick={handleDelete}
             disabled={isDeleting}
-            className="inline-flex items-center gap-1.5 px-4 py-2 border border-red-900/30 hover:border-red-500/50 hover:bg-red-950/20 active:bg-red-950/40 text-red-400 hover:text-red-300 rounded text-xs font-mono font-medium transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 border border-red-900/30 hover:border-red-500/50 hover:bg-red-950/20 active:bg-red-950/40 text-red-400 hover:text-red-300 rounded text-xs font-medium transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>{isDeleting ? 'DELETING...' : 'DELETE'}</span>
+            <span>{isDeleting ? '삭제 중...' : '삭제'}</span>
           </button>
           <Link
             to={`/learning-materials/${material.id}/edit`}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 hover:text-zinc-100 rounded text-xs font-mono font-medium transition-all duration-150"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 hover:text-zinc-100 rounded text-xs font-medium transition-all duration-150"
           >
             <Edit2 className="w-3.5 h-3.5" />
-            <span>EDIT_MATERIAL</span>
+            <span>수정</span>
           </Link>
         </div>
       </div>

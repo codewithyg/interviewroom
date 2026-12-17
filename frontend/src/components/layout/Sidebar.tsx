@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { LayoutDashboard, FileText, PlusCircle, BookOpen, Terminal, HelpCircle } from 'lucide-react';
 
 export const Sidebar: React.FC = () => {
@@ -13,12 +13,15 @@ export const Sidebar: React.FC = () => {
   return (
     <aside className="w-64 bg-zinc-950 border-r border-zinc-800 flex flex-col h-screen sticky top-0">
       {/* Brand Logo / Title */}
-      <div className="h-16 border-b border-zinc-800 flex items-center px-6 space-x-3">
+      <Link
+        to="/"
+        className="h-16 border-b border-zinc-800 flex items-center px-6 space-x-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
+      >
         <Terminal className="w-5 h-5 text-indigo-400" />
         <span className="font-bold text-lg tracking-tight text-zinc-100 font-mono">
           INTERVIEW<span className="text-indigo-400">ROOM</span>
         </span>
-      </div>
+      </Link>
 
       {/* Navigation Menu */}
       <nav className="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto">

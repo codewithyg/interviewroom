@@ -37,12 +37,12 @@ export const LearningMaterialTable: React.FC<LearningMaterialTableProps> = ({ ma
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="bg-zinc-950/80 border-b border-zinc-800 text-xs font-mono uppercase tracking-wider text-zinc-400">
+            <tr className="bg-zinc-950/80 border-b border-zinc-800 text-xs text-zinc-400">
               <th className="py-3.5 px-4 font-semibold w-24">ID</th>
               <th className="py-3.5 px-6 font-semibold">제목</th>
               <th className="py-3.5 px-4 font-semibold text-center w-32">유형</th>
               <th className="py-3.5 px-6 font-semibold w-40">등록일</th>
-              <th className="py-3.5 px-6 font-semibold text-right w-32">Actions</th>
+              <th className="py-3.5 px-6 font-semibold text-right w-32">관리</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-800/60 text-sm">
@@ -74,9 +74,9 @@ export const LearningMaterialTable: React.FC<LearningMaterialTableProps> = ({ ma
                 <td className="py-4 px-6 text-right whitespace-nowrap">
                   <Link
                     to={`/learning-materials/${material.id}`}
-                    className="inline-flex items-center gap-1 text-xs font-mono text-indigo-400 hover:text-indigo-300 font-medium bg-indigo-500/10 group-hover:bg-indigo-500/15 border border-indigo-500/20 px-2.5 py-1 rounded transition-colors duration-150"
+                    className="inline-flex items-center gap-1 text-xs text-indigo-400 hover:text-indigo-300 font-medium bg-indigo-500/10 group-hover:bg-indigo-500/15 border border-indigo-500/20 px-2.5 py-1 rounded transition-colors duration-150"
                   >
-                    <span>Inspect</span>
+                    <span>상세 보기</span>
                     <ExternalLink className="w-3 h-3" />
                   </Link>
                 </td>
