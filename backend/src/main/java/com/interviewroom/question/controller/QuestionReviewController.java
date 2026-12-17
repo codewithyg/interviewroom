@@ -1,7 +1,6 @@
 package com.interviewroom.question.controller;
 
 import com.interviewroom.global.config.OpenApiExamples;
-import com.interviewroom.global.config.SpringBootErrorResponse;
 import com.interviewroom.global.exception.ErrorResponse;
 import com.interviewroom.question.dto.QuestionDetailResponse;
 import com.interviewroom.question.dto.QuestionFavoriteRequest;
@@ -15,10 +14,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -51,9 +47,9 @@ public class QuestionReviewController {
     @ApiResponse(responseCode = "200", description = "즐겨찾기를 변경한 질문 상세", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = """
             favorite 누락 또는 null은 필드 오류로 반환됩니다. 잘못된 JSON이나 불리언 이외의 값은 errors가 빈 배열입니다.
-            질문 ID를 정수로 변환할 수 없으면 Spring Boot 기본 오류가 반환됩니다.
+            질문 ID를 정수로 변환할 수 없으면 questionId 필드 오류가 반환됩니다.
             """, content = @Content(mediaType = APPLICATION_JSON_VALUE,
-            schema = @Schema(oneOf = {ErrorResponse.class, SpringBootErrorResponse.class}),
+            schema = @Schema(implementation = ErrorResponse.class),
             examples = {
                     @ExampleObject(name = "favorite 누락", value = """
                             {"status":400,"message":"잘못된 요청입니다.","errors":[
@@ -83,9 +79,9 @@ public class QuestionReviewController {
     @ApiResponse(responseCode = "200", description = "복습 상태를 변경한 질문 상세", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = """
             reviewStatus 누락 또는 null은 필드 오류로 반환됩니다. 잘못된 JSON이나 지원하지 않는 상태 값은 errors가 빈 배열입니다.
-            질문 ID를 정수로 변환할 수 없으면 Spring Boot 기본 오류가 반환됩니다.
+            질문 ID를 정수로 변환할 수 없으면 questionId 필드 오류가 반환됩니다.
             """, content = @Content(mediaType = APPLICATION_JSON_VALUE,
-            schema = @Schema(oneOf = {ErrorResponse.class, SpringBootErrorResponse.class}),
+            schema = @Schema(implementation = ErrorResponse.class),
             examples = {
                     @ExampleObject(name = "reviewStatus 누락", value = """
                             {"status":400,"message":"잘못된 요청입니다.","errors":[
@@ -100,11 +96,5 @@ public class QuestionReviewController {
             @Parameter(description = "질문 ID", example = "1") @PathVariable Long questionId,
             @Valid @RequestBody QuestionReviewStatusRequest request) {
         return ResponseEntity.ok(questionService.updateReviewStatus(questionId, request));
-    }
-
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ErrorResponse> handleHttpMessageNotReadableException() {
-        return ResponseEntity.badRequest()
-                .body(ErrorResponse.of(HttpStatus.BAD_REQUEST.value(), "잘못된 요청입니다."));
     }
 }

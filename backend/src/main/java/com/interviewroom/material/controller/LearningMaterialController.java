@@ -1,7 +1,6 @@
 package com.interviewroom.material.controller;
 
 import com.interviewroom.global.config.OpenApiExamples;
-import com.interviewroom.global.config.SpringBootErrorResponse;
 import com.interviewroom.global.exception.ErrorResponse;
 import com.interviewroom.material.dto.LearningMaterialRequest;
 import com.interviewroom.material.dto.LearningMaterialResponse;
@@ -16,7 +15,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -97,9 +95,9 @@ public class LearningMaterialController {
     @ApiResponse(responseCode = "400", description = """
             필드 검증에 실패하면 필드별 errors가 반환됩니다.
             잘못된 JSON 또는 지원하지 않는 자료 유형이면 errors가 빈 배열입니다.
-            자료 ID를 정수로 변환할 수 없으면 Spring Boot 기본 오류가 반환됩니다.
+            자료 ID를 정수로 변환할 수 없으면 materialId 필드 오류가 반환됩니다.
             """, content = @Content(mediaType = APPLICATION_JSON_VALUE,
-            schema = @Schema(oneOf = {ErrorResponse.class, SpringBootErrorResponse.class}),
+            schema = @Schema(implementation = ErrorResponse.class),
             examples = {
                     @ExampleObject(name = "잘못된 URL", value = OpenApiExamples.MATERIAL_VALIDATION),
                     @ExampleObject(name = "잘못된 본문", value = OpenApiExamples.UNREADABLE_REQUEST)
@@ -127,11 +125,5 @@ public class LearningMaterialController {
             @Parameter(description = "학습 자료 ID", example = "1") @PathVariable Long materialId) {
         materialService.deleteMaterial(materialId);
         return ResponseEntity.noContent().build();
-    }
-
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ErrorResponse> handleHttpMessageNotReadableException() {
-        return ResponseEntity.badRequest()
-                .body(ErrorResponse.of(HttpStatus.BAD_REQUEST.value(), "잘못된 요청입니다."));
     }
 }

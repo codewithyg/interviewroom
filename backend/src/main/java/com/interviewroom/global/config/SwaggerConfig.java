@@ -49,9 +49,7 @@ public class SwaggerConfig {
 
     private Components sharedErrorResponses() {
         var components = new Components();
-        for (Class<?> type : List.of(ErrorResponse.class, SpringBootErrorResponse.class)) {
-            ModelConverters.getInstance(true).readAll(type).forEach(components::addSchemas);
-        }
+        ModelConverters.getInstance(true).readAll(ErrorResponse.class).forEach(components::addSchemas);
 
         var questionNotFound = ErrorResponse.of(404, "존재하지 않는 면접 질문입니다.");
         var materialNotFound = ErrorResponse.of(404, "존재하지 않는 학습 자료입니다.");
@@ -64,11 +62,13 @@ public class SwaggerConfig {
                         .addExamples("질문 없음", new Example().description("질문 없음").value(questionNotFound))
                         .addExamples("자료 없음", new Example().description("자료 없음").value(materialNotFound)));
         addResponse(components, INVALID_QUESTION_ID, "정수로 변환할 수 없는 질문 ID",
-                errorJson(SpringBootErrorResponse.class));
+                invalidIdJson("questionId"));
         addResponse(components, INVALID_MATERIAL_ID, "정수로 변환할 수 없는 자료 ID",
-                errorJson(SpringBootErrorResponse.class));
+                invalidIdJson("materialId"));
         addResponse(components, INVALID_QUESTION_OR_MATERIAL_ID, "정수로 변환할 수 없는 질문 또는 자료 ID",
-                errorJson(SpringBootErrorResponse.class));
+                errorJson(ErrorResponse.class)
+                        .addExamples("잘못된 질문 ID", new Example().value(invalidId("questionId")))
+                        .addExamples("잘못된 자료 ID", new Example().value(invalidId("materialId"))));
         return components;
     }
 
@@ -76,6 +76,15 @@ public class SwaggerConfig {
         components.addResponses(ref.substring(RESPONSE_REF.length()), new ApiResponse()
                 .description(description)
                 .content(new Content().addMediaType(APPLICATION_JSON_VALUE, json)));
+    }
+
+    private MediaType invalidIdJson(String field) {
+        return errorJson(ErrorResponse.class).example(invalidId(field));
+    }
+
+    private ErrorResponse invalidId(String field) {
+        return ErrorResponse.of(400, "잘못된 요청입니다.",
+                List.of(new ErrorResponse.FieldErrorResponse(field, "올바른 형식으로 입력해주세요.")));
     }
 
     private MediaType errorJson(Class<?> schema) {

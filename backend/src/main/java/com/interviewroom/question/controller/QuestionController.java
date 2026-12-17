@@ -1,13 +1,13 @@
 package com.interviewroom.question.controller;
 
 import com.interviewroom.global.config.OpenApiExamples;
-import com.interviewroom.global.config.SpringBootErrorResponse;
 import com.interviewroom.global.exception.ErrorResponse;
 import com.interviewroom.question.dto.QuestionCreateRequest;
 import com.interviewroom.question.dto.QuestionDetailResponse;
 import com.interviewroom.question.dto.QuestionListResponse;
 import com.interviewroom.question.dto.QuestionUpdateRequest;
 import com.interviewroom.question.dto.request.QuestionSearchCondition;
+import com.interviewroom.question.exception.InvalidQuestionPageException;
 import com.interviewroom.question.service.QuestionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -23,7 +23,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -61,15 +60,12 @@ public class QuestionController {
     @ApiResponse(responseCode = "201", description = "질문 등록 완료", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = """
             필드 검증에 실패하면 errors 배열을 포함한 오류가 반환됩니다.
-            본문을 읽을 수 없으면 Spring Boot 기본 오류가 반환됩니다.
+            본문을 읽을 수 없으면 errors가 빈 배열입니다.
             """, content = @Content(mediaType = APPLICATION_JSON_VALUE,
-            schema = @Schema(oneOf = {ErrorResponse.class, SpringBootErrorResponse.class}),
+            schema = @Schema(implementation = ErrorResponse.class),
             examples = {
                     @ExampleObject(name = "필수 필드 누락", value = OpenApiExamples.QUESTION_VALIDATION),
-                    @ExampleObject(name = "잘못된 JSON", value = """
-                            {"timestamp":"2026-06-01T01:00:00Z","status":400,"error":"Bad Request",
-                             "path":"/api/v1/questions"}
-                            """)
+                    @ExampleObject(name = "잘못된 JSON", value = OpenApiExamples.UNREADABLE_REQUEST)
             }))
     @PostMapping
     public ResponseEntity<QuestionDetailResponse> createQuestion(@Valid @RequestBody QuestionCreateRequest request) {
@@ -118,15 +114,12 @@ public class QuestionController {
     @ApiResponse(responseCode = "200", description = "수정한 질문 상세", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = """
             필드 검증에 실패하면 errors 배열을 포함한 오류가 반환됩니다.
-            본문을 읽을 수 없거나 질문 ID를 정수로 변환할 수 없으면 Spring Boot 기본 오류가 반환됩니다.
+            본문을 읽을 수 없으면 errors가 빈 배열입니다. 질문 ID를 정수로 변환할 수 없으면 questionId 필드 오류가 반환됩니다.
             """, content = @Content(mediaType = APPLICATION_JSON_VALUE,
-            schema = @Schema(oneOf = {ErrorResponse.class, SpringBootErrorResponse.class}),
+            schema = @Schema(implementation = ErrorResponse.class),
             examples = {
                     @ExampleObject(name = "필수 필드 누락", value = OpenApiExamples.QUESTION_VALIDATION),
-                    @ExampleObject(name = "잘못된 JSON", value = """
-                            {"timestamp":"2026-06-01T01:00:00Z","status":400,"error":"Bad Request",
-                             "path":"/api/v1/questions/1"}
-                            """)
+                    @ExampleObject(name = "잘못된 JSON", value = OpenApiExamples.UNREADABLE_REQUEST)
             }))
     @ApiResponse(responseCode = "404", ref = QUESTION_NOT_FOUND)
     @PatchMapping("/{questionId}")
@@ -177,14 +170,14 @@ public class QuestionController {
                     """)))
     @ApiResponse(responseCode = "400", description = """
             검색 조건 검증에 실패하면 errors 배열을 포함한 오류가 반환됩니다.
-            page 또는 size를 정수로 변환할 수 없거나 허용 범위를 벗어나면 Spring Boot 기본 오류가 반환됩니다.
+            page 또는 size를 정수로 변환할 수 없으면 해당 필드 오류가 반환됩니다.
+            허용 범위를 벗어나면 페이지 범위 안내와 빈 errors 배열이 반환됩니다.
             """, content = @Content(mediaType = APPLICATION_JSON_VALUE,
-            schema = @Schema(oneOf = {ErrorResponse.class, SpringBootErrorResponse.class}),
+            schema = @Schema(implementation = ErrorResponse.class),
             examples = {
                     @ExampleObject(name = "잘못된 정렬 값", value = OpenApiExamples.SEARCH_VALIDATION),
                     @ExampleObject(name = "잘못된 페이지 번호 또는 크기", value = """
-                            {"timestamp":"2026-06-01T01:00:00Z","status":400,"error":"Bad Request",
-                             "path":"/api/v1/questions/page"}
+                            {"status":400,"message":"페이지 번호 또는 페이지 크기가 허용 범위를 벗어났습니다.","errors":[]}
                             """)
             }))
     @GetMapping("/page")
@@ -200,10 +193,7 @@ public class QuestionController {
 
         if (page < 0 || size < 1 || size > 100
                 || (long) page * size > Integer.MAX_VALUE) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "페이지 번호 또는 페이지 크기가 허용 범위를 벗어났습니다."
-            );
+            throw new InvalidQuestionPageException();
         }
 
         Page<QuestionListResponse> result =
