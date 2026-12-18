@@ -8,6 +8,8 @@ import com.interviewroom.material.exception.LearningMaterialNotFoundException;
 import com.interviewroom.material.repository.LearningMaterialRepository;
 import com.interviewroom.material.repository.QuestionLearningMaterialRepository;
 import jakarta.persistence.EntityManager;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,6 +47,12 @@ public class LearningMaterialService {
                 .stream()
                 .map(LearningMaterialResponse::new)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<LearningMaterialResponse> getMaterials(Pageable pageable) {
+        return materialRepository.findAllByOrderByIdDesc(pageable)
+                .map(LearningMaterialResponse::new);
     }
 
     @Transactional(readOnly = true)
