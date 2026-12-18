@@ -2,6 +2,7 @@ import { apiRequest, ApiError } from '../../../lib/api';
 import type {
   LearningMaterial,
   LearningMaterialCreateRequest,
+  LearningMaterialPageResponse,
   LearningMaterialUpdateRequest,
 } from '../types/learningMaterial';
 
@@ -18,6 +19,35 @@ export async function getLearningMaterials(signal?: AbortSignal): Promise<Learni
     },
     signal,
   });
+}
+
+/**
+ * 1-1. 학습 자료 목록 페이징 조회 (GET /learning-materials/page)
+ */
+export async function getLearningMaterialsPage(
+  page = 0,
+  size = 10,
+  signal?: AbortSignal
+): Promise<LearningMaterialPageResponse> {
+  const params = new URLSearchParams();
+  params.set('page', String(page));
+  params.set('size', String(size));
+
+  const data = await apiRequest<LearningMaterialPageResponse>(
+    `/learning-materials/page?${params.toString()}`,
+    {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      signal,
+    }
+  );
+
+  return {
+    ...data,
+    items: data.items ?? [],
+  };
 }
 
 /**

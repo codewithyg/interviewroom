@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Calendar, ExternalLink } from 'lucide-react';
 import type { LearningMaterial } from '../types/learningMaterial';
 import { Badge } from '../../../components/ui/Badge';
@@ -9,6 +9,9 @@ interface LearningMaterialTableProps {
 }
 
 export const LearningMaterialTable: React.FC<LearningMaterialTableProps> = ({ materials }) => {
+  const location = useLocation();
+  const detailLinkState = { from: `${location.pathname}${location.search}` };
+
   const formatDate = (dateString: string) => {
     if (!dateString) return '-';
     return new Date(dateString).toLocaleDateString('ko-KR', {
@@ -55,6 +58,7 @@ export const LearningMaterialTable: React.FC<LearningMaterialTableProps> = ({ ma
                   <div className="max-w-xl">
                     <Link
                       to={`/learning-materials/${material.id}`}
+                      state={detailLinkState}
                       className="text-zinc-200 font-medium hover:text-indigo-400 transition-colors duration-150 block truncate"
                       title={material.title}
                     >
@@ -74,6 +78,7 @@ export const LearningMaterialTable: React.FC<LearningMaterialTableProps> = ({ ma
                 <td className="py-4 px-6 text-right whitespace-nowrap">
                   <Link
                     to={`/learning-materials/${material.id}`}
+                    state={detailLinkState}
                     className="inline-flex items-center gap-1 text-xs text-indigo-400 hover:text-indigo-300 font-medium bg-indigo-500/10 group-hover:bg-indigo-500/15 border border-indigo-500/20 px-2.5 py-1 rounded transition-colors duration-150"
                   >
                     <span>상세 보기</span>
