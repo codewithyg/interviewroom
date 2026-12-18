@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, Edit2, Trash2, Calendar, Clock, ExternalLink, FileText } from 'lucide-react';
 import { Badge } from '../../../components/ui/Badge';
 import { ResourceErrorState } from '../../../components/ResourceErrorState';
@@ -13,6 +13,12 @@ import type { LearningMaterial } from '../types/learningMaterial';
 export const LearningMaterialDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
+  const rawFrom = (location.state as { from?: unknown } | null)?.from;
+  const returnTo =
+    typeof rawFrom === 'string' && rawFrom.startsWith('/learning-materials')
+      ? rawFrom
+      : '/learning-materials';
 
   const materialId = Number(id);
   const isValidId = Number.isInteger(materialId) && materialId > 0;
@@ -69,7 +75,7 @@ export const LearningMaterialDetailPage: React.FC = () => {
     setActionError(null);
     try {
       await deleteLearningMaterialApi(materialId);
-      navigate('/learning-materials');
+      navigate(returnTo, { replace: true });
     } catch (err) {
       setActionError(getUserErrorMessage(err, '학습 자료를 삭제하는 데 실패했습니다.'));
       setIsDeleting(false);
@@ -116,7 +122,7 @@ export const LearningMaterialDetailPage: React.FC = () => {
     <div className="space-y-6 max-w-4xl w-full mx-auto">
       {/* Back navigation */}
       <Link
-        to="/learning-materials"
+        to={returnTo}
         className="inline-flex items-center space-x-2 text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
       >
         <ArrowLeft className="w-4 h-4" />

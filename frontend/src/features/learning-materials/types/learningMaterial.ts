@@ -10,6 +10,14 @@ export interface LearningMaterial {
   updatedAt: string;
 }
 
+export interface LearningMaterialPageResponse {
+  items: LearningMaterial[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
 export interface LearningMaterialCreateRequest {
   title: string;
   type: LearningMaterialType;

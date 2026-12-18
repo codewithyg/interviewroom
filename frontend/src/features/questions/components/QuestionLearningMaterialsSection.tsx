@@ -1,9 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, ExternalLink, Link2, Plus, Unlink, AlertCircle } from 'lucide-react';
-import { Badge } from '../../../components/ui/Badge';
 import {
-  getLearningMaterials,
+  BookOpen,
+  ExternalLink,
+  Link2,
+  Plus,
+  Unlink,
+  AlertCircle,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
+import { Badge } from '../../../components/ui/Badge';
+import { getUserErrorMessage } from '../../../lib/api';
+import {
+  getLearningMaterialsPage,
   getQuestionLearningMaterials,
   linkQuestionLearningMaterial,
   unlinkQuestionLearningMaterial,
@@ -11,9 +21,11 @@ import {
 import {
   LEARNING_MATERIAL_TYPE_LABELS,
   type LearningMaterial,
+  type LearningMaterialPageResponse,
 } from '../../learning-materials/types/learningMaterial';
 
 const MAX_LINKED_MATERIALS = 5;
+const CANDIDATE_PAGE_SIZE = 10;
 
 interface QuestionLearningMaterialsSectionProps {
   questionId: number;
@@ -23,36 +35,47 @@ export const QuestionLearningMaterialsSection: React.FC<QuestionLearningMaterial
   questionId,
 }) => {
   const [linkedMaterials, setLinkedMaterials] = useState<LearningMaterial[]>([]);
-  const [allMaterials, setAllMaterials] = useState<LearningMaterial[]>([]);
+  const [candidatePageData, setCandidatePageData] = useState<LearningMaterialPageResponse | null>(null);
+  const [candidatePage, setCandidatePage] = useState<number>(0);
   const [selectedMaterialId, setSelectedMaterialId] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isCandidateLoading, setIsCandidateLoading] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [candidateError, setCandidateError] = useState<string | null>(null);
+  const [failedCandidatePage, setFailedCandidatePage] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [isLinking, setIsLinking] = useState<boolean>(false);
   const [unlinkingId, setUnlinkingId] = useState<number | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const latestRequestIdRef = useRef<number>(0);
+  const candidateAbortControllerRef = useRef<AbortController | null>(null);
+  const latestCandidateRequestIdRef = useRef<number>(0);
 
   const fetchData = useCallback(async () => {
     abortControllerRef.current?.abort();
+    candidateAbortControllerRef.current?.abort();
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
     const requestId = ++latestRequestIdRef.current;
     setIsLoading(true);
     setLoadError(null);
+    setCandidateError(null);
+    setFailedCandidatePage(null);
+    setSelectedMaterialId('');
 
     try {
-      const [linked, all] = await Promise.all([
+      const [linked, firstPage] = await Promise.all([
         getQuestionLearningMaterials(questionId, controller.signal),
-        getLearningMaterials(controller.signal),
+        getLearningMaterialsPage(0, CANDIDATE_PAGE_SIZE, controller.signal),
       ]);
       if (requestId !== latestRequestIdRef.current) {
         return;
       }
       setLinkedMaterials(linked);
-      setAllMaterials(all);
+      setCandidatePageData(firstPage);
+      setCandidatePage(firstPage.page);
     } catch (err) {
       if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
         return;
@@ -61,7 +84,7 @@ export const QuestionLearningMaterialsSection: React.FC<QuestionLearningMaterial
         return;
       }
       setLoadError(
-        err instanceof Error ? err.message : '학습 자료 정보를 불러오는 중 오류가 발생했습니다.'
+        getUserErrorMessage(err, '학습 자료 정보를 불러오는 중 오류가 발생했습니다.')
       );
     } finally {
       if (requestId === latestRequestIdRef.current) {
@@ -74,15 +97,70 @@ export const QuestionLearningMaterialsSection: React.FC<QuestionLearningMaterial
     void fetchData();
     return () => {
       abortControllerRef.current?.abort();
+      candidateAbortControllerRef.current?.abort();
     };
   }, [fetchData]);
 
+  const fetchCandidatePage = useCallback(async (page: number) => {
+    candidateAbortControllerRef.current?.abort();
+    const controller = new AbortController();
+    candidateAbortControllerRef.current = controller;
+
+    const requestId = ++latestCandidateRequestIdRef.current;
+    setIsCandidateLoading(true);
+    setCandidateError(null);
+    setFailedCandidatePage(null);
+    setSelectedMaterialId('');
+
+    try {
+      const data = await getLearningMaterialsPage(page, CANDIDATE_PAGE_SIZE, controller.signal);
+      if (requestId !== latestCandidateRequestIdRef.current) {
+        return;
+      }
+
+      if (data.totalPages > 0 && page >= data.totalPages) {
+        const fallbackPage = data.totalPages - 1;
+        const fallbackData = await getLearningMaterialsPage(
+          fallbackPage,
+          CANDIDATE_PAGE_SIZE,
+          controller.signal
+        );
+        if (requestId !== latestCandidateRequestIdRef.current) {
+          return;
+        }
+        setCandidatePageData(fallbackData);
+        setCandidatePage(fallbackData.page);
+      } else {
+        setCandidatePageData(data);
+        setCandidatePage(data.page);
+      }
+    } catch (err) {
+      if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+        return;
+      }
+      if (requestId !== latestCandidateRequestIdRef.current) {
+        return;
+      }
+      setCandidateError(
+        getUserErrorMessage(err, '학습 자료 후보 목록을 불러오는 중 오류가 발생했습니다.')
+      );
+      setFailedCandidatePage(page);
+    } finally {
+      if (requestId === latestCandidateRequestIdRef.current) {
+        setIsCandidateLoading(false);
+      }
+    }
+  }, []);
+
   const availableMaterials = useMemo(() => {
     const linkedIds = new Set(linkedMaterials.map((item) => item.id));
-    return allMaterials.filter((item) => !linkedIds.has(item.id));
-  }, [allMaterials, linkedMaterials]);
+    return (candidatePageData?.items ?? []).filter((item) => !linkedIds.has(item.id));
+  }, [candidatePageData, linkedMaterials]);
 
   useEffect(() => {
+    if (isCandidateLoading || candidateError) {
+      return;
+    }
     if (availableMaterials.length === 0) {
       setSelectedMaterialId('');
       return;
@@ -91,10 +169,27 @@ export const QuestionLearningMaterialsSection: React.FC<QuestionLearningMaterial
     if (!stillValid) {
       setSelectedMaterialId(String(availableMaterials[0].id));
     }
-  }, [availableMaterials, selectedMaterialId]);
+  }, [availableMaterials, selectedMaterialId, isCandidateLoading, candidateError]);
 
   const isMaxReached = linkedMaterials.length >= MAX_LINKED_MATERIALS;
   const isProcessing = isLinking || unlinkingId !== null;
+
+  const candidateTotalElements = candidatePageData?.totalElements ?? 0;
+  const candidateTotalPages = candidatePageData?.totalPages ?? 0;
+  const candidateServerPage = candidatePageData?.page ?? candidatePage;
+  const candidateDisplayPage = candidateTotalPages === 0 ? 0 : candidateServerPage + 1;
+  const isCandidateFirstPage = candidateTotalPages === 0 || candidateServerPage <= 0;
+  const isCandidateLastPage =
+    candidateTotalPages === 0 || candidateServerPage >= candidateTotalPages - 1;
+
+  const handleCandidatePageChange = (nextPage: number) => {
+    if (isProcessing || isCandidateLoading) return;
+    if (nextPage < 0) return;
+    if (candidatePageData && (candidatePageData.totalPages === 0 || nextPage >= candidatePageData.totalPages)) {
+      return;
+    }
+    void fetchCandidatePage(nextPage);
+  };
 
   const refreshLinkedMaterials = async () => {
     const refreshed = await getQuestionLearningMaterials(questionId);
@@ -102,7 +197,7 @@ export const QuestionLearningMaterialsSection: React.FC<QuestionLearningMaterial
   };
 
   const handleLink = async () => {
-    if (isProcessing || isMaxReached || !selectedMaterialId) return;
+    if (isProcessing || isCandidateLoading || isMaxReached || !selectedMaterialId) return;
     const materialId = Number(selectedMaterialId);
     if (isNaN(materialId) || materialId <= 0) return;
 
@@ -113,7 +208,7 @@ export const QuestionLearningMaterialsSection: React.FC<QuestionLearningMaterial
       await refreshLinkedMaterials();
     } catch (err) {
       setActionError(
-        err instanceof Error ? err.message : '학습 자료를 연결하는 중 오류가 발생했습니다.'
+        getUserErrorMessage(err, '학습 자료를 연결하는 중 오류가 발생했습니다.')
       );
     } finally {
       setIsLinking(false);
@@ -130,7 +225,7 @@ export const QuestionLearningMaterialsSection: React.FC<QuestionLearningMaterial
       await refreshLinkedMaterials();
     } catch (err) {
       setActionError(
-        err instanceof Error ? err.message : '학습 자료 연결을 해제하는 중 오류가 발생했습니다.'
+        getUserErrorMessage(err, '학습 자료 연결을 해제하는 중 오류가 발생했습니다.')
       );
     } finally {
       setUnlinkingId(null);
@@ -238,7 +333,7 @@ export const QuestionLearningMaterialsSection: React.FC<QuestionLearningMaterial
               )}
             </div>
 
-            {allMaterials.length === 0 ? (
+            {candidateTotalElements === 0 ? (
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-zinc-400">
                 <span>등록된 학습 자료가 없습니다.</span>
                 <Link
@@ -252,41 +347,105 @@ export const QuestionLearningMaterialsSection: React.FC<QuestionLearningMaterial
               <p className="text-xs text-zinc-500">
                 질문당 최대 {MAX_LINKED_MATERIALS}개의 학습 자료만 연결할 수 있습니다. 기존 연결을 해제하면 다른 자료를 연결할 수 있습니다.
               </p>
-            ) : availableMaterials.length === 0 ? (
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-zinc-500">
-                <span>등록된 모든 학습 자료가 이미 이 질문에 연결되어 있습니다.</span>
-                <Link
-                  to="/learning-materials/new"
-                  className="inline-flex items-center gap-1 text-indigo-400 hover:text-indigo-300 font-medium"
-                >
-                  <span>새 학습 자료 등록 &rarr;</span>
-                </Link>
-              </div>
             ) : (
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                <select
-                  aria-label="연결할 학습 자료 선택"
-                  value={selectedMaterialId}
-                  onChange={(e) => setSelectedMaterialId(e.target.value)}
-                  disabled={isProcessing}
-                  className="flex-1 bg-zinc-900 border border-zinc-800 text-zinc-200 text-xs sm:text-sm rounded px-3 py-2 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 disabled:opacity-50"
-                >
-                  {availableMaterials.map((material) => (
-                    <option key={material.id} value={String(material.id)}>
-                      [{LEARNING_MATERIAL_TYPE_LABELS[material.type]}] {material.title}
-                    </option>
-                  ))}
-                </select>
+              <div className="space-y-3">
+                {candidateError && (
+                  <div className="bg-red-950/20 border border-red-900/40 px-3 py-2 rounded flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-xs text-red-400 font-mono">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{candidateError}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void fetchCandidatePage(failedCandidatePage ?? candidateServerPage)}
+                      disabled={isCandidateLoading}
+                      className="px-2.5 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium rounded border border-zinc-700 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                    >
+                      다시 시도
+                    </button>
+                  </div>
+                )}
 
-                <button
-                  type="button"
-                  onClick={() => void handleLink()}
-                  disabled={isProcessing || !selectedMaterialId}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white rounded text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{isLinking ? '연결 중...' : '자료 연결'}</span>
-                </button>
+                {availableMaterials.length === 0 ? (
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-zinc-500">
+                    <span>
+                      {candidateTotalPages > 1
+                        ? '현재 페이지의 학습 자료가 모두 이미 이 질문에 연결되어 있습니다. 다른 페이지에서 선택해 주세요.'
+                        : '등록된 모든 학습 자료가 이미 이 질문에 연결되어 있습니다.'}
+                    </span>
+                    <Link
+                      to="/learning-materials/new"
+                      className="inline-flex items-center gap-1 text-indigo-400 hover:text-indigo-300 font-medium shrink-0"
+                    >
+                      <span>새 학습 자료 등록 &rarr;</span>
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                    <select
+                      aria-label="연결할 학습 자료 선택"
+                      value={selectedMaterialId}
+                      onChange={(e) => setSelectedMaterialId(e.target.value)}
+                      disabled={isProcessing || isCandidateLoading}
+                      className="flex-1 bg-zinc-900 border border-zinc-800 text-zinc-200 text-xs sm:text-sm rounded px-3 py-2 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 disabled:opacity-50"
+                    >
+                      {availableMaterials.map((material) => (
+                        <option key={material.id} value={String(material.id)}>
+                          [{LEARNING_MATERIAL_TYPE_LABELS[material.type]}] {material.title}
+                        </option>
+                      ))}
+                    </select>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleLink()}
+                      disabled={isProcessing || isCandidateLoading || !selectedMaterialId}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white rounded text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{isLinking ? '연결 중...' : '자료 연결'}</span>
+                    </button>
+                  </div>
+                )}
+
+                {candidateTotalPages > 0 && (
+                  <div className="pt-2 border-t border-zinc-800/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div className="text-xs text-zinc-400 flex items-center gap-2">
+                      <span>전체 {candidateTotalElements}건</span>
+                      <span className="text-zinc-700">|</span>
+                      <span>
+                        {candidateDisplayPage} / {candidateTotalPages} 페이지
+                      </span>
+                      {isCandidateLoading && (
+                        <span className="text-indigo-400 ml-1">불러오는 중...</span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleCandidatePageChange(candidateServerPage - 1)}
+                        disabled={isCandidateFirstPage || isCandidateLoading || isProcessing}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-medium rounded border border-zinc-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                        <span>이전</span>
+                      </button>
+                      <span className="px-2 py-1 bg-zinc-900 border border-zinc-800 rounded text-xs font-mono text-zinc-300">
+                        {candidateDisplayPage} / {candidateTotalPages}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCandidatePageChange(candidateServerPage + 1)}
+                        disabled={isCandidateLastPage || isCandidateLoading || isProcessing}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-medium rounded border border-zinc-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        <span>다음</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
