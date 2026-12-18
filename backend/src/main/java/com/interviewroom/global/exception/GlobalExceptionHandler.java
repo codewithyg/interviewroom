@@ -1,5 +1,6 @@
 package com.interviewroom.global.exception;
 
+import com.interviewroom.material.exception.InvalidLearningMaterialPageException;
 import com.interviewroom.material.exception.LearningMaterialConflictException;
 import com.interviewroom.material.exception.LearningMaterialNotFoundException;
 import com.interviewroom.question.exception.InvalidQuestionPageException;
@@ -30,8 +31,8 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of(HttpStatus.BAD_REQUEST.value(), "잘못된 요청입니다.", List.of(error)));
     }
 
-    @ExceptionHandler(InvalidQuestionPageException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidQuestionPage(InvalidQuestionPageException exception) {
+    @ExceptionHandler({InvalidQuestionPageException.class, InvalidLearningMaterialPageException.class})
+    public ResponseEntity<ErrorResponse> handleInvalidPage(RuntimeException exception) {
         return ResponseEntity.badRequest()
                 .body(ErrorResponse.of(HttpStatus.BAD_REQUEST.value(), exception.getMessage()));
     }

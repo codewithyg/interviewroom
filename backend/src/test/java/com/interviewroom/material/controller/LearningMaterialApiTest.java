@@ -12,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -35,6 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class LearningMaterialApiTest {
 
     private static final String MATERIALS = "/api/v1/learning-materials";
+    private static final String MATERIALS_PAGE = MATERIALS + "/page";
     private static final String QUESTION = "/api/v1/questions/{questionId}";
     private static final String LINKS = QUESTION + "/learning-materials";
     private static final String LINK = LINKS + "/{materialId}";
@@ -103,6 +105,138 @@ class LearningMaterialApiTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("존재하지 않는 학습 자료입니다."))
                 .andExpect(jsonPath("$.errors").isEmpty());
+    }
+
+    @Test
+    @DisplayName("페이지 파라미터를 생략하면 첫 페이지의 학습 자료 10개를 반환한다.")
+    void returnsFirstPageByDefault() throws Exception {
+        saveMaterial();
+        long firstPageLastId = saveMaterial();
+        for (int i = 0; i < 8; i++) {
+            saveMaterial();
+        }
+        long latestId = saveMaterial();
+
+        mockMvc.perform(get(MATERIALS_PAGE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(10))
+                .andExpect(jsonPath("$.items[0].id").value(latestId))
+                .andExpect(jsonPath("$.items[0].title").value("스프링 가이드"))
+                .andExpect(jsonPath("$.items[0].type").value("DOCUMENT"))
+                .andExpect(jsonPath("$.items[0].url").hasJsonPath())
+                .andExpect(jsonPath("$.items[0].note").hasJsonPath())
+                .andExpect(jsonPath("$.items[0].createdAt").isString())
+                .andExpect(jsonPath("$.items[0].updatedAt").isString())
+                .andExpect(jsonPath("$.items[9].id").value(firstPageLastId))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(11))
+                .andExpect(jsonPath("$.totalPages").value(2));
+    }
+
+    @Test
+    @DisplayName("여러 페이지의 자료를 ID 내림차순으로 조회하고 전체 건수와 페이지 수를 유지한다.")
+    void returnsMaterialsInDescendingIdOrderAcrossPages() throws Exception {
+        long firstId = saveMaterial();
+        long secondId = saveMaterial();
+        long thirdId = saveMaterial();
+        long fourthId = saveMaterial();
+        long fifthId = saveMaterial();
+
+        mockMvc.perform(get(MATERIALS_PAGE).param("page", "0").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].id").value(fifthId))
+                .andExpect(jsonPath("$.items[1].id").value(fourthId))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(2))
+                .andExpect(jsonPath("$.totalElements").value(5))
+                .andExpect(jsonPath("$.totalPages").value(3));
+
+        mockMvc.perform(get(MATERIALS_PAGE).param("page", "1").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].id").value(thirdId))
+                .andExpect(jsonPath("$.items[1].id").value(secondId))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(2))
+                .andExpect(jsonPath("$.totalElements").value(5))
+                .andExpect(jsonPath("$.totalPages").value(3));
+
+        mockMvc.perform(get(MATERIALS_PAGE).param("page", "2").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(firstId))
+                .andExpect(jsonPath("$.page").value(2))
+                .andExpect(jsonPath("$.size").value(2))
+                .andExpect(jsonPath("$.totalElements").value(5))
+                .andExpect(jsonPath("$.totalPages").value(3));
+
+        mockMvc.perform(get(MATERIALS))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(5))
+                .andExpect(jsonPath("$[0].id").value(fifthId))
+                .andExpect(jsonPath("$[1].id").value(fourthId))
+                .andExpect(jsonPath("$[2].id").value(thirdId))
+                .andExpect(jsonPath("$[3].id").value(secondId))
+                .andExpect(jsonPath("$[4].id").value(firstId));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 100})
+    @DisplayName("학습 자료가 없으면 빈 목록과 전체 건수 및 페이지 수 0을 반환한다.")
+    void returnsEmptyPageWhenNoMaterials(int size) throws Exception {
+        mockMvc.perform(get(MATERIALS_PAGE).param("size", String.valueOf(size)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isArray())
+                .andExpect(jsonPath("$.items.length()").value(0))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(size))
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.totalPages").value(0));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2, 2, 2", "2147483647, 1, 3"})
+    @DisplayName("마지막 페이지를 넘어가면 빈 목록과 실제 전체 건수 및 페이지 수를 반환한다.")
+    void returnsEmptyPageBeyondLastPage(int page, int size, int totalPages) throws Exception {
+        for (int i = 0; i < 3; i++) {
+            saveMaterial();
+        }
+
+        mockMvc.perform(get(MATERIALS_PAGE)
+                        .param("page", String.valueOf(page))
+                        .param("size", String.valueOf(size)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isArray())
+                .andExpect(jsonPath("$.items.length()").value(0))
+                .andExpect(jsonPath("$.page").value(page))
+                .andExpect(jsonPath("$.size").value(size))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(totalPages));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"-1, 10", "0, -1", "0, 0", "0, 101", "2147483647, 2"})
+    @DisplayName("페이지 번호나 크기가 허용 범위를 벗어나면 400을 반환한다.")
+    void rejectsInvalidPagination(String page, String size) throws Exception {
+        mockMvc.perform(get(MATERIALS_PAGE).param("page", page).param("size", size))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("페이지 번호 또는 페이지 크기가 허용 범위를 벗어났습니다."))
+                .andExpect(jsonPath("$.errors").isEmpty());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"page, unknown", "size, unknown", "page, 1.5", "size, 1.5", "page, 2147483648", "size, 2147483648"})
+    @DisplayName("정수로 변환할 수 없는 페이지 파라미터는 필드 오류를 반환한다.")
+    void rejectsInvalidNumericPageParameters(String field, String value) throws Exception {
+        mockMvc.perform(get(MATERIALS_PAGE).param(field, value))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("잘못된 요청입니다."))
+                .andExpect(jsonPath("$.errors[0].field").value(field))
+                .andExpect(jsonPath("$.errors[0].message").value("올바른 형식으로 입력해주세요."));
     }
 
     @ParameterizedTest
