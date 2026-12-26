@@ -48,9 +48,12 @@ export const QuestionSummaryCards: React.FC<QuestionSummaryCardsProps> = ({
                   <div className="flex items-center space-x-2">
                     <Badge type="category" value={category} />
                   </div>
-                  <span className="font-mono text-zinc-400">
-                    {count} <span className="text-[10px] text-zinc-600">({overallPercentage}%)</span>
-                  </span>
+                  <div className="flex items-center gap-1 font-mono tabular-nums text-zinc-400">
+                    <span>{count}</span>
+                    <span className="inline-block w-[6ch] text-right text-[10px] text-zinc-600">
+                      ({overallPercentage}%)
+                    </span>
+                  </div>
                 </div>
                 <div className="h-1.5 w-full bg-zinc-950 rounded-full overflow-hidden border border-zinc-800/50">
                   <div
@@ -70,7 +73,7 @@ export const QuestionSummaryCards: React.FC<QuestionSummaryCardsProps> = ({
           <h3 className="text-sm font-semibold text-zinc-400 mb-4">
             난이도별 질문
           </h3>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="space-y-3">
             {difficultyStats.map(({ difficulty, count }) => {
               const percentage = Math.round((count / totalQuestions) * 100);
               let barColor = 'bg-teal-500';
@@ -80,12 +83,16 @@ export const QuestionSummaryCards: React.FC<QuestionSummaryCardsProps> = ({
               return (
                 <div
                   key={difficulty}
-                  className="bg-zinc-950 border border-zinc-850 p-4 rounded-lg flex flex-col items-center justify-between text-center min-h-[120px]"
+                  className="bg-zinc-950 p-4 rounded-lg space-y-2.5"
                 >
-                  <Badge type="difficulty" value={difficulty} />
-                  <div className="my-2">
-                    <span className="text-2xl font-bold font-mono text-zinc-100">{count}</span>
-                    <span className="text-xs text-zinc-500 block">{percentage}%</span>
+                  <div className="flex items-center justify-between text-xs">
+                    <Badge type="difficulty" value={difficulty} />
+                    <div className="flex items-center gap-1 font-mono tabular-nums text-zinc-400">
+                      <span>{count}</span>
+                      <span className="inline-block w-[6ch] text-right text-[10px] text-zinc-600">
+                        ({percentage}%)
+                      </span>
+                    </div>
                   </div>
                   <div className="w-full h-1 bg-zinc-900 rounded-full overflow-hidden">
                     <div
@@ -97,12 +104,6 @@ export const QuestionSummaryCards: React.FC<QuestionSummaryCardsProps> = ({
               );
             })}
           </div>
-        </div>
-
-        {/* Small System Note */}
-        <div className="mt-6 border-t border-zinc-800/60 pt-4 text-[11px] text-zinc-500 flex items-center justify-between">
-          <span>집계 상태</span>
-          <span className="text-indigo-400">준비 완료</span>
         </div>
       </div>
     </div>
