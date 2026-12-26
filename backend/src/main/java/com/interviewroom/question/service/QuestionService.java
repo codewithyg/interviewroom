@@ -6,6 +6,7 @@ import com.interviewroom.question.dto.QuestionDetailResponse;
 import com.interviewroom.question.dto.QuestionFavoriteRequest;
 import com.interviewroom.question.dto.QuestionListResponse;
 import com.interviewroom.question.dto.QuestionReviewStatusRequest;
+import com.interviewroom.question.dto.QuestionSummaryResponse;
 import com.interviewroom.question.dto.QuestionUpdateRequest;
 import com.interviewroom.question.dto.request.QuestionSearchCondition;
 import com.interviewroom.question.exception.QuestionNotFoundException;
@@ -21,6 +22,8 @@ import java.util.List;
 
 @Service
 public class QuestionService {
+
+    private static final int RECENT_QUESTION_LIMIT = 4;
 
     private final InterviewQuestionRepository interviewQuestionRepository;
 
@@ -49,6 +52,20 @@ public class QuestionService {
                 .stream()
                 .map(QuestionListResponse::new)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public QuestionSummaryResponse getQuestionSummary() {
+        return new QuestionSummaryResponse(
+                interviewQuestionRepository.count(),
+                interviewQuestionRepository.countByQuestionType(),
+                interviewQuestionRepository.countByCategory(),
+                interviewQuestionRepository.countByDifficulty(),
+                interviewQuestionRepository.findRecent(RECENT_QUESTION_LIMIT)
+                        .stream()
+                        .map(QuestionListResponse::new)
+                        .toList()
+        );
     }
 
     @Transactional(readOnly = true)
