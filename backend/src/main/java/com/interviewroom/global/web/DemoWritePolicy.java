@@ -16,6 +16,8 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.util.WebUtils;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -23,6 +25,7 @@ import java.util.Set;
 public class DemoWritePolicy implements HandlerInterceptor {
 
     private static final Set<String> WRITE_METHODS = Set.of("POST", "PATCH", "PUT", "DELETE");
+    private static final String OWNERSHIP_PREFIX = DemoWritePolicy.class.getName() + ".";
     private final boolean enabled;
 
     public DemoWritePolicy(@Value("${interviewroom.demo.write-policy-enabled:false}") boolean enabled) {
@@ -50,6 +53,24 @@ public class DemoWritePolicy implements HandlerInterceptor {
             }
         }
         return true;
+    }
+
+    public Snapshot snapshot(HttpServletRequest request) {
+        HttpSession session = enabled ? request.getSession(false) : null;
+        if (session == null) {
+            return new Snapshot(enabled, List.of());
+        }
+
+        synchronized (WebUtils.getSessionMutex(session)) {
+            List<Long> ids = Collections.list(session.getAttributeNames()).stream()
+                    .filter(name -> name.startsWith(OWNERSHIP_PREFIX))
+                    .map(name -> Long.valueOf(name.substring(OWNERSHIP_PREFIX.length())))
+                    .toList();
+            return new Snapshot(enabled, ids);
+        }
+    }
+
+    public record Snapshot(boolean enabled, List<Long> editableQuestionIds) {
     }
 
     private Long questionId(HttpServletRequest request) {
@@ -84,6 +105,6 @@ public class DemoWritePolicy implements HandlerInterceptor {
 
     // 질문별 속성을 사용해 같은 세션의 동시 등록이 서로의 ID를 덮어쓰지 않게 한다.
     private String ownershipKey(Long questionId) {
-        return DemoWritePolicy.class.getName() + "." + questionId;
+        return OWNERSHIP_PREFIX + questionId;
     }
 }
