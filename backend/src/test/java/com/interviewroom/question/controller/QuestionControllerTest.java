@@ -1,6 +1,7 @@
 package com.interviewroom.question.controller;
 
 import com.interviewroom.global.exception.GlobalExceptionHandler;
+import com.interviewroom.global.web.DemoWritePolicy;
 import com.interviewroom.question.service.QuestionService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 public class QuestionControllerTest {
+    private final DemoWritePolicy demoWritePolicy = new DemoWritePolicy(false);
+
     @ParameterizedTest
     @CsvSource({"latest", "oldest"})
     void passesSortToBothListQueries(String sort) throws Exception {
@@ -35,7 +38,7 @@ public class QuestionControllerTest {
         PageRequest firstPage = PageRequest.of(0, 10);
         when(questionService.getQuestions(any())).thenReturn(List.of());
         when(questionService.getQuestions(any(), eq(firstPage))).thenReturn(Page.empty(firstPage));
-        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new QuestionController(questionService)).build();
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new QuestionController(questionService, demoWritePolicy)).build();
 
         mockMvc.perform(get("/api/v1/questions").param("sort", sort))
                 .andExpect(status().isOk());
@@ -55,7 +58,7 @@ public class QuestionControllerTest {
     })
     void rejectsUnsupportedSort(String path, String sort) throws Exception {
         QuestionService questionService = mock(QuestionService.class);
-        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new QuestionController(questionService))
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new QuestionController(questionService, demoWritePolicy))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
 
@@ -73,7 +76,7 @@ public class QuestionControllerTest {
         // given
         QuestionService questionService = mock(QuestionService.class);
         MockMvc mockMvc = MockMvcBuilders
-                .standaloneSetup(new QuestionController(questionService))
+                .standaloneSetup(new QuestionController(questionService, demoWritePolicy))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
 
@@ -94,7 +97,7 @@ public class QuestionControllerTest {
     @DisplayName("질문 등록 요청의 JSON을 읽을 수 없으면 공통 오류 본문을 반환한다.")
     void createQuestionRejectsUnreadableJson() throws Exception {
         QuestionService questionService = mock(QuestionService.class);
-        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new QuestionController(questionService))
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new QuestionController(questionService, demoWritePolicy))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
 
@@ -117,7 +120,7 @@ public class QuestionControllerTest {
     @DisplayName("숫자로 변환할 수 없는 경로 또는 쿼리 파라미터는 필드 오류를 반환한다.")
     void rejectsInvalidNumericParameters(String uri, String field) throws Exception {
         QuestionService questionService = mock(QuestionService.class);
-        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new QuestionController(questionService))
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new QuestionController(questionService, demoWritePolicy))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
 

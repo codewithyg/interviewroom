@@ -1,0 +1,286 @@
+package com.interviewroom.global.web;
+
+import com.interviewroom.material.domain.LearningMaterial;
+import com.interviewroom.material.domain.LearningMaterialType;
+import com.interviewroom.material.repository.LearningMaterialRepository;
+import com.interviewroom.material.service.QuestionLearningMaterialService;
+import com.interviewroom.question.domain.Category;
+import com.interviewroom.question.domain.Difficulty;
+import com.interviewroom.question.domain.InterviewQuestion;
+import com.interviewroom.question.domain.QuestionType;
+import com.interviewroom.question.repository.InterviewQuestionRepository;
+import jakarta.servlet.http.HttpSession;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest(properties = "interviewroom.demo.write-policy-enabled=true")
+@ActiveProfiles("test")
+@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
+class DemoWritePolicyApiTest {
+
+    private static final String QUESTIONS = "/api/v1/questions";
+    private static final String QUESTION = QUESTIONS + "/{questionId}";
+    private static final String LINKS = QUESTION + "/learning-materials";
+    private static final String LINK = LINKS + "/{materialId}";
+    private static final String MATERIALS = "/api/v1/learning-materials";
+    private static final String MATERIAL = MATERIALS + "/{materialId}";
+    private static final String CREATE = """
+            {"question":"새 질문","answer":"답변","category":"SPRING","difficulty":"NORMAL","questionType":"EXPECTED"}
+            """;
+    private static final String UPDATE = """
+            {"question":"수정한 질문","answer":"수정한 답변","category":"JAVA","difficulty":"HARD","questionType":"ACTUAL"}
+            """;
+    private static final String FAVORITE = """
+            {"favorite":true}
+            """;
+    private static final String REVIEW = """
+            {"reviewStatus":"REVIEWED"}
+            """;
+
+    @Autowired
+    private MockMvc mockMvc;
+    @Autowired
+    private ObjectMapper objectMapper;
+    @Autowired
+    private InterviewQuestionRepository questions;
+    @Autowired
+    private LearningMaterialRepository materials;
+    @Autowired
+    private QuestionLearningMaterialService links;
+
+    @AfterEach
+    void clearData() {
+        questions.deleteAll();
+        materials.deleteAll();
+    }
+
+    @Test
+    @DisplayName("등록 응답의 세션과 ID로 수정·삭제하고 삭제 후에는 권한을 잃는다.")
+    void allowsOwnerCrudAndForgetsDeletedId() throws Exception {
+        var created = createQuestion(null);
+        long id = created.id();
+        assertThat(questions.findById(id).orElseThrow().getQuestion()).isEqualTo("새 질문");
+
+        mockMvc.perform(update(id).session(created.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.question").value("수정한 질문"));
+        assertThat(questions.findById(id).orElseThrow().getAnswer()).isEqualTo("수정한 답변");
+
+        mockMvc.perform(delete(QUESTION, id).session(created.session())).andExpect(status().isNoContent());
+        assertThat(questions.findById(id)).isEmpty();
+        forbidden(delete(QUESTION, id).session(created.session()));
+    }
+
+    @Test
+    @DisplayName("다른 세션과 세션 없는 요청은 질문을 수정하거나 삭제할 수 없다.")
+    void rejectsOtherSessionAndAnonymousWrites() throws Exception {
+        long id = createQuestion(null).id();
+        var other = createQuestion(null).session();
+        forbidden(update(id).session(other));
+        forbidden(delete(QUESTION, id).session(other));
+        assertThat(forbidden(update(id))).isNull();
+        assertThat(forbidden(delete(QUESTION, id))).isNull();
+        assertThat(questions.findById(id).orElseThrow().getQuestion()).isEqualTo("새 질문");
+    }
+
+    @Test
+    @DisplayName("등록 검증 실패 시 세션을 생성하지 않는다.")
+    void failedCreationDoesNotStartSession() throws Exception {
+        var result = mockMvc.perform(post(QUESTIONS).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andReturn();
+        assertThat(result.getRequest().getSession(false)).isNull();
+        assertThat(questions.count()).isZero();
+    }
+
+    @Test
+    @DisplayName("미리 적재한 질문과 연결 자료는 공개 조회만 허용한다.")
+    void protectsPreloadedQuestionFromSessionWithOwnQuestion() throws Exception {
+        long id = questions.save(new InterviewQuestion(
+                "샘플 질문", "샘플 답변", Category.SPRING, Difficulty.NORMAL, QuestionType.EXPECTED
+        )).getId();
+        long material = saveMaterial();
+        links.linkMaterial(id, material);
+        var session = createQuestion(null).session();
+
+        mockMvc.perform(get(QUESTIONS)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        mockMvc.perform(get(QUESTIONS + "/page")).andExpect(status().isOk());
+        mockMvc.perform(get(QUESTIONS + "/summary")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCount").value(2));
+        mockMvc.perform(get(QUESTION, id)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
+
+        forbidden(update(id).session(session));
+        forbidden(delete(QUESTION, id).session(session));
+        forbidden(favorite(id).session(session));
+        forbidden(review(id).session(session));
+        forbidden(put(LINK, id, saveMaterial()).session(session));
+        forbidden(delete(LINK, id, material).session(session));
+
+        mockMvc.perform(get(QUESTION, id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.question").value("샘플 질문"))
+                .andExpect(jsonPath("$.answer").value("샘플 답변"))
+                .andExpect(jsonPath("$.favorite").value(false))
+                .andExpect(jsonPath("$.reviewStatus").value("NOT_REVIEWED"));
+        mockMvc.perform(get(LINKS, id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(material));
+    }
+
+    @Test
+    @DisplayName("등록 세션만 즐겨찾기, 복습 상태와 학습 자료 연결을 변경할 수 있다.")
+    void restrictsReviewAndLinksToOwner() throws Exception {
+        var owner = createQuestion(null);
+        long id = owner.id();
+        long material = saveMaterial();
+        var other = new MockHttpSession();
+        forbidden(favorite(id).session(other));
+        forbidden(review(id).session(other));
+        forbidden(put(LINK, id, material).session(other));
+
+        mockMvc.perform(favorite(id).session(owner.session())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.favorite").value(true));
+        mockMvc.perform(review(id).session(owner.session())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.reviewStatus").value("REVIEWED"));
+        mockMvc.perform(put(LINK, id, material).session(owner.session())).andExpect(status().isNoContent());
+        forbidden(delete(LINK, id, material).session(other));
+        mockMvc.perform(get(LINKS, id)).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(material));
+        mockMvc.perform(delete(LINK, id, material).session(owner.session())).andExpect(status().isNoContent());
+        mockMvc.perform(get(LINKS, id)).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    @DisplayName("본인 질문에서도 중복 연결, 5개 제한과 없는 자료의 오류 계약을 유지한다.")
+    void preservesLinkRules() throws Exception {
+        var owner = createQuestion(null);
+        long id = owner.id();
+        var session = owner.session();
+        mockMvc.perform(put(LINK, id, Long.MAX_VALUE).session(session))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.status").value(404));
+        mockMvc.perform(delete(LINK, id, Long.MAX_VALUE).session(session)).andExpect(status().isNotFound());
+
+        long first = saveMaterial();
+        mockMvc.perform(put(LINK, id, first).session(session)).andExpect(status().isNoContent());
+        for (int i = 0; i < 4; i++) {
+            mockMvc.perform(put(LINK, id, saveMaterial()).session(session)).andExpect(status().isNoContent());
+        }
+        mockMvc.perform(put(LINK, id, first).session(session)).andExpect(status().isNoContent());
+        mockMvc.perform(put(LINK, id, saveMaterial()).session(session))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.status").value(409));
+        mockMvc.perform(get(LINKS, id)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(5));
+    }
+
+    @Test
+    @DisplayName("학습 자료는 세션 없이 조회할 수 있고 질문 등록 세션도 변경할 수 없다.")
+    void protectsMaterialWritesAndAllowsPublicReads() throws Exception {
+        long id = saveMaterial();
+        var session = createQuestion(null).session();
+        String body = """
+                {"title":"새 자료","type":"BOOK"}
+                """;
+        forbidden(post(MATERIALS).contentType(MediaType.APPLICATION_JSON).content(body).session(session));
+        forbidden(patch(MATERIAL, id).contentType(MediaType.APPLICATION_JSON).content(body).session(session));
+        forbidden(delete(MATERIAL, id).session(session));
+        forbidden(post(MATERIALS).contentType(MediaType.APPLICATION_JSON).content(body));
+
+        mockMvc.perform(get(MATERIALS)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(id));
+        mockMvc.perform(get(MATERIALS + "/page")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(id));
+        mockMvc.perform(get(MATERIAL, id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("스프링 가이드"));
+    }
+
+    @Test
+    @DisplayName("같은 세션에서 동시에 등록한 두 질문의 권한을 모두 유지한다.")
+    void retainsBothConcurrentCreations() throws Exception {
+        var session = new MockHttpSession();
+        var ready = new CountDownLatch(2);
+        var start = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> createConcurrently(session, ready, start));
+            var second = executor.submit(() -> createConcurrently(session, ready, start));
+            boolean bothReady = ready.await(5, TimeUnit.SECONDS);
+            start.countDown();
+            assertThat(bothReady).isTrue();
+            long firstId = first.get(10, TimeUnit.SECONDS);
+            long secondId = second.get(10, TimeUnit.SECONDS);
+            assertThat(firstId).isNotEqualTo(secondId);
+            mockMvc.perform(delete(QUESTION, firstId).session(session)).andExpect(status().isNoContent());
+            mockMvc.perform(delete(QUESTION, secondId).session(session)).andExpect(status().isNoContent());
+        }
+    }
+
+    private long createConcurrently(MockHttpSession session, CountDownLatch ready, CountDownLatch start)
+            throws Exception {
+        ready.countDown();
+        if (!start.await(5, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("동시 등록을 시작하지 못했습니다.");
+        }
+        return createQuestion(session).id();
+    }
+
+    private CreatedQuestion createQuestion(MockHttpSession session) throws Exception {
+        var request = post(QUESTIONS).contentType(MediaType.APPLICATION_JSON).content(CREATE);
+        if (session != null) {
+            request.session(session);
+        }
+        var result = mockMvc.perform(request)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andReturn();
+        long id = objectMapper.readTree(result.getResponse().getContentAsString()).get("id").longValue();
+        return new CreatedQuestion(id, (MockHttpSession) result.getRequest().getSession(false));
+    }
+
+    private record CreatedQuestion(long id, MockHttpSession session) {
+    }
+
+    private MockHttpServletRequestBuilder update(long id) {
+        return patch(QUESTION, id).contentType(MediaType.APPLICATION_JSON).content(UPDATE);
+    }
+
+    private MockHttpServletRequestBuilder favorite(long id) {
+        return patch(QUESTION + "/favorite", id).contentType(MediaType.APPLICATION_JSON).content(FAVORITE);
+    }
+
+    private MockHttpServletRequestBuilder review(long id) {
+        return patch(QUESTION + "/review-status", id).contentType(MediaType.APPLICATION_JSON).content(REVIEW);
+    }
+
+    private HttpSession forbidden(MockHttpServletRequestBuilder request) throws Exception {
+        var result = mockMvc.perform(request)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.message").isNotEmpty())
+                .andExpect(jsonPath("$.errors").isEmpty())
+                .andReturn();
+        return result.getRequest().getSession(false);
+    }
+
+    private long saveMaterial() {
+        return materials.save(new LearningMaterial(
+                "스프링 가이드", LearningMaterialType.DOCUMENT, null, null
+        )).getId();
+    }
+}
