@@ -1,5 +1,6 @@
 package com.interviewroom.question.controller;
 
+import com.interviewroom.global.web.DemoWritePolicy;
 import com.interviewroom.question.dto.QuestionCreateRequest;
 import com.interviewroom.question.dto.QuestionDetailResponse;
 import com.interviewroom.question.dto.QuestionListResponse;
@@ -8,6 +9,7 @@ import com.interviewroom.question.dto.QuestionUpdateRequest;
 import com.interviewroom.question.dto.request.QuestionSearchCondition;
 import com.interviewroom.question.exception.InvalidQuestionPageException;
 import com.interviewroom.question.service.QuestionService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,15 +24,19 @@ import java.util.List;
 public class QuestionController {
 
     private final QuestionService questionService;
+    private final DemoWritePolicy demoWritePolicy;
 
-
-    public QuestionController(QuestionService questionService) {
+    public QuestionController(QuestionService questionService, DemoWritePolicy demoWritePolicy) {
         this.questionService = questionService;
+        this.demoWritePolicy = demoWritePolicy;
     }
 
     @PostMapping
-    public ResponseEntity<QuestionDetailResponse> createQuestion(@Valid @RequestBody QuestionCreateRequest request) {
+    public ResponseEntity<QuestionDetailResponse> createQuestion(
+            @Valid @RequestBody QuestionCreateRequest request,
+            HttpServletRequest httpRequest) {
         QuestionDetailResponse response = questionService.createQuestion(request);
+        demoWritePolicy.recordCreation(httpRequest, response.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -62,8 +68,10 @@ public class QuestionController {
 
     @DeleteMapping("/{questionId}")
     public ResponseEntity<Void> deleteQuestion(
-            @PathVariable Long questionId) {
+            @PathVariable Long questionId,
+            HttpServletRequest httpRequest) {
         questionService.deleteQuestion(questionId);
+        demoWritePolicy.recordDeletion(httpRequest, questionId);
         return ResponseEntity.noContent().build();
     }
 
