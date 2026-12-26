@@ -33,6 +33,14 @@ export interface QuestionPageResponse {
   totalPages: number;
 }
 
+export interface QuestionSummaryResponse {
+  totalCount: number;
+  questionTypeCounts: Record<QuestionType, number>;
+  categoryCounts: Record<Category, number>;
+  difficultyCounts: Record<Difficulty, number>;
+  recentQuestions: InterviewQuestionListItem[];
+}
+
 export interface InterviewQuestionDetail {
   id: number;
   question: string;

@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, useNavigate, Link, useOutletContext } from 'react-router-dom';
-import type { QuestionsContextType } from '../../../app/App';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { QuestionForm, type QuestionFormField } from '../components/QuestionForm';
 import { ResourceErrorState } from '../../../components/ResourceErrorState';
 import { getQuestion, updateQuestion as updateQuestionApi } from '../api/questionApi';
@@ -18,7 +17,6 @@ const QUESTION_FORM_FIELDS: readonly QuestionFormField[] = [
 export const QuestionEditPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { refreshQuestions } = useOutletContext<QuestionsContextType>();
 
   const questionId = Number(id);
   const isValidId = Number.isInteger(questionId) && questionId > 0;
@@ -80,7 +78,6 @@ export const QuestionEditPage: React.FC = () => {
     setServerErrors({});
     try {
       await updateQuestionApi(questionId, data);
-      await refreshQuestions(); // Update global count/list
       navigate(`/questions/${questionId}`);
     } catch (err) {
       const parsed = extractFormErrors(

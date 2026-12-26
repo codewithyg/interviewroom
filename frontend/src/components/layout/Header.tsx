@@ -1,11 +1,7 @@
 import React from 'react';
 import { useLocation } from 'react-router-dom';
 
-interface HeaderProps {
-  questionsCount?: number;
-}
-
-export const Header: React.FC<HeaderProps> = () => {
+export const Header: React.FC = () => {
   const location = useLocation();
 
   const getPageTitle = () => {
