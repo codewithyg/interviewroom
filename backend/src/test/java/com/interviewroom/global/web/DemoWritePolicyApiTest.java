@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.ActiveProfiles;
@@ -29,7 +30,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.arrayContainingInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -38,6 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 class DemoWritePolicyApiTest {
 
+    private static final String WRITE_POLICY = "/api/v1/demo/write-policy";
     private static final String QUESTIONS = "/api/v1/questions";
     private static final String QUESTION = QUESTIONS + "/{questionId}";
     private static final String LINKS = QUESTION + "/learning-materials";
@@ -72,6 +76,31 @@ class DemoWritePolicyApiTest {
     void clearData() {
         questions.deleteAll();
         materials.deleteAll();
+    }
+
+    @Test
+    @DisplayName("세션 없이 정책을 조회하면 세션을 만들지 않고 빈 목록을 반환한다.")
+    void readsPolicyWithoutStartingSession() throws Exception {
+        assertEditableQuestions(null);
+    }
+
+    @Test
+    @DisplayName("샘플 질문과 다른 세션의 질문을 제외하고 삭제한 질문만 목록에서 제거한다.")
+    void listsOnlyCurrentSessionQuestionsAndReflectsDeletion() throws Exception {
+        questions.save(new InterviewQuestion(
+                "샘플 질문", "샘플 답변", Category.SPRING, Difficulty.NORMAL, QuestionType.EXPECTED
+        ));
+        var first = createQuestion(null);
+        var second = createQuestion(first.session());
+        var other = createQuestion(null);
+
+        assertEditableQuestions(first.session(), first.id(), second.id());
+        assertEditableQuestions(other.session(), other.id());
+        assertEditableQuestions(null);
+
+        mockMvc.perform(delete(QUESTION, first.id()).session(first.session()))
+                .andExpect(status().isNoContent());
+        assertEditableQuestions(first.session(), second.id());
     }
 
     @Test
@@ -229,6 +258,21 @@ class DemoWritePolicyApiTest {
             mockMvc.perform(delete(QUESTION, firstId).session(session)).andExpect(status().isNoContent());
             mockMvc.perform(delete(QUESTION, secondId).session(session)).andExpect(status().isNoContent());
         }
+    }
+
+    private void assertEditableQuestions(MockHttpSession session, Long... ids) throws Exception {
+        var request = get(WRITE_POLICY);
+        if (session != null) {
+            request.session(session);
+        }
+        var result = mockMvc.perform(request)
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                .andExpect(jsonPath("$.enabled").value(true))
+                .andExpect(jsonPath("$.editableQuestionIds").isArray())
+                .andExpect(jsonPath("$.editableQuestionIds").value(arrayContainingInAnyOrder(ids), Long[].class))
+                .andReturn();
+        assertThat(result.getRequest().getSession(false)).isSameAs(session);
     }
 
     private long createConcurrently(MockHttpSession session, CountDownLatch ready, CountDownLatch start)
