@@ -33,6 +33,10 @@ export function isNotFoundError(err: unknown): boolean {
   return err instanceof ApiError && err.status === 404;
 }
 
+export function isForbiddenError(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 403;
+}
+
 export function getUserErrorMessage(err: unknown, fallbackMessage: string): string {
   if (err instanceof ApiError) {
     return err.message;

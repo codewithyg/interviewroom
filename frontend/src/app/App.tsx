@@ -11,10 +11,12 @@ import { LearningMaterialListPage } from '../features/learning-materials/pages/L
 import { LearningMaterialCreatePage } from '../features/learning-materials/pages/LearningMaterialCreatePage';
 import { LearningMaterialDetailPage } from '../features/learning-materials/pages/LearningMaterialDetailPage';
 import { LearningMaterialEditPage } from '../features/learning-materials/pages/LearningMaterialEditPage';
+import { DemoWritePolicyProvider } from '../features/demo-policy/DemoWritePolicyContext';
 
 const App: React.FC = () => {
   return (
-    <BrowserRouter>
+    <DemoWritePolicyProvider>
+      <BrowserRouter>
       <Routes>
         {/* Main layout wrapper */}
         <Route element={<AppLayout />}>
@@ -71,6 +73,7 @@ const App: React.FC = () => {
         </Route>
       </Routes>
     </BrowserRouter>
+    </DemoWritePolicyProvider>
   );
 };
 

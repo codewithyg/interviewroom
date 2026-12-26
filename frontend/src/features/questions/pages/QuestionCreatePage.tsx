@@ -3,7 +3,8 @@ import { useNavigate, Link } from 'react-router-dom';
 import { QuestionForm, type QuestionFormField } from '../components/QuestionForm';
 import { createQuestion } from '../api/questionApi';
 import type { QuestionCreateRequest } from '../types/question';
-import { extractFormErrors } from '../../../lib/api';
+import { extractFormErrors, isForbiddenError } from '../../../lib/api';
+import { useDemoWritePolicy } from '../../demo-policy/DemoWritePolicyContext';
 
 const QUESTION_FORM_FIELDS: readonly QuestionFormField[] = [
   'question',
@@ -15,6 +16,7 @@ const QUESTION_FORM_FIELDS: readonly QuestionFormField[] = [
 
 export const QuestionCreatePage: React.FC = () => {
   const navigate = useNavigate();
+  const { refreshPolicy } = useDemoWritePolicy();
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [serverErrors, setServerErrors] = useState<Partial<Record<QuestionFormField, string>>>({});
@@ -25,12 +27,16 @@ export const QuestionCreatePage: React.FC = () => {
     setServerErrors({});
     try {
       const newQuestion = await createQuestion(data);
+      await refreshPolicy();
       if (newQuestion && newQuestion.id) {
         navigate(`/questions/${newQuestion.id}`);
       } else {
         navigate('/questions');
       }
     } catch (err) {
+      if (isForbiddenError(err)) {
+        void refreshPolicy();
+      }
       const parsed = extractFormErrors(
         err,
         QUESTION_FORM_FIELDS,

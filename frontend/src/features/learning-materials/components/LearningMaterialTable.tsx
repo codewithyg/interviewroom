@@ -6,9 +6,13 @@ import { Badge } from '../../../components/ui/Badge';
 
 interface LearningMaterialTableProps {
   materials: LearningMaterial[];
+  canCreate?: boolean;
 }
 
-export const LearningMaterialTable: React.FC<LearningMaterialTableProps> = ({ materials }) => {
+export const LearningMaterialTable: React.FC<LearningMaterialTableProps> = ({
+  materials,
+  canCreate = false,
+}) => {
   const location = useLocation();
   const detailLinkState = { from: `${location.pathname}${location.search}` };
 
@@ -25,12 +29,14 @@ export const LearningMaterialTable: React.FC<LearningMaterialTableProps> = ({ ma
     return (
       <div className="text-center py-12 bg-zinc-900/30 border border-zinc-800 border-dashed rounded-lg">
         <p className="text-zinc-500 text-sm">등록된 학습 자료가 없습니다.</p>
-        <Link
-          to="/learning-materials/new"
-          className="mt-3 inline-flex items-center text-xs text-indigo-400 hover:text-indigo-300 font-medium"
-        >
-          첫 번째 학습 자료 등록하기 &rarr;
-        </Link>
+        {canCreate && (
+          <Link
+            to="/learning-materials/new"
+            className="mt-3 inline-flex items-center text-xs text-indigo-400 hover:text-indigo-300 font-medium"
+          >
+            첫 번째 학습 자료 등록하기 &rarr;
+          </Link>
+        )}
       </div>
     );
   }

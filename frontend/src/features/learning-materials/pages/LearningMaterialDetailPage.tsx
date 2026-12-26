@@ -7,13 +7,15 @@ import {
   getLearningMaterial,
   deleteLearningMaterial as deleteLearningMaterialApi,
 } from '../api/learningMaterialApi';
-import { getUserErrorMessage, isNotFoundError } from '../../../lib/api';
+import { getUserErrorMessage, isForbiddenError, isNotFoundError } from '../../../lib/api';
+import { useDemoWritePolicy } from '../../demo-policy/DemoWritePolicyContext';
 import type { LearningMaterial } from '../types/learningMaterial';
 
 export const LearningMaterialDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
+  const { canManageLearningMaterials, refreshPolicy } = useDemoWritePolicy();
   const rawFrom = (location.state as { from?: unknown } | null)?.from;
   const returnTo =
     typeof rawFrom === 'string' && rawFrom.startsWith('/learning-materials')
@@ -77,6 +79,9 @@ export const LearningMaterialDetailPage: React.FC = () => {
       await deleteLearningMaterialApi(materialId);
       navigate(returnTo, { replace: true });
     } catch (err) {
+      if (isForbiddenError(err)) {
+        void refreshPolicy();
+      }
       setActionError(getUserErrorMessage(err, '학습 자료를 삭제하는 데 실패했습니다.'));
       setIsDeleting(false);
     }
@@ -215,24 +220,26 @@ export const LearningMaterialDetailPage: React.FC = () => {
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center justify-end space-x-3 pt-6 border-t border-zinc-800/60">
-          <button
-            type="button"
-            onClick={handleDelete}
-            disabled={isDeleting}
-            className="inline-flex items-center gap-1.5 px-4 py-2 border border-red-900/30 hover:border-red-500/50 hover:bg-red-950/20 active:bg-red-950/40 text-red-400 hover:text-red-300 rounded text-xs font-medium transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>{isDeleting ? '삭제 중...' : '삭제'}</span>
-          </button>
-          <Link
-            to={`/learning-materials/${material.id}/edit`}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 hover:text-zinc-100 rounded text-xs font-medium transition-all duration-150"
-          >
-            <Edit2 className="w-3.5 h-3.5" />
-            <span>수정</span>
-          </Link>
-        </div>
+        {canManageLearningMaterials && (
+          <div className="flex items-center justify-end space-x-3 pt-6 border-t border-zinc-800/60">
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={isDeleting}
+              className="inline-flex items-center gap-1.5 px-4 py-2 border border-red-900/30 hover:border-red-500/50 hover:bg-red-950/20 active:bg-red-950/40 text-red-400 hover:text-red-300 rounded text-xs font-medium transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{isDeleting ? '삭제 중...' : '삭제'}</span>
+            </button>
+            <Link
+              to={`/learning-materials/${material.id}/edit`}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 hover:text-zinc-100 rounded text-xs font-medium transition-all duration-150"
+            >
+              <Edit2 className="w-3.5 h-3.5" />
+              <span>수정</span>
+            </Link>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ import { Badge } from '../../../components/ui/Badge';
 
 interface QuestionTableProps {
   questions: InterviewQuestionListItem[];
+  canEditQuestion: (questionId: number) => boolean;
   onToggleFavorite?: (question: InterviewQuestionListItem) => void;
   togglingFavoriteId?: number | null;
 }
@@ -13,6 +14,7 @@ interface QuestionTableProps {
 
 export const QuestionTable: React.FC<QuestionTableProps> = ({
   questions,
+  canEditQuestion,
   onToggleFavorite,
   togglingFavoriteId = null,
 }) => {
@@ -58,26 +60,35 @@ export const QuestionTable: React.FC<QuestionTableProps> = ({
             {questions.map((q) => (
               <tr key={q.id} className="hover:bg-zinc-850/40 transition-colors duration-150 group">
                 <td className="py-4 px-4 text-center">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleFavorite?.(q);
-                    }}
-                    disabled={togglingFavoriteId === q.id}
-                    aria-pressed={q.favorite}
-                    aria-label={q.favorite ? '즐겨찾기 해제' : '즐겨찾기 설정'}
-                    title={q.favorite ? '즐겨찾기 해제' : '즐겨찾기 설정'}
-                    className="inline-flex items-center justify-center p-1.5 rounded hover:bg-zinc-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                  >
+                  {canEditQuestion(q.id) ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleFavorite?.(q);
+                      }}
+                      disabled={togglingFavoriteId === q.id}
+                      aria-pressed={q.favorite}
+                      aria-label={q.favorite ? '즐겨찾기 해제' : '즐겨찾기 설정'}
+                      title={q.favorite ? '즐겨찾기 해제' : '즐겨찾기 설정'}
+                      className="inline-flex items-center justify-center p-1.5 rounded hover:bg-zinc-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <Star
+                        className={`w-4 h-4 transition-colors ${
+                          q.favorite
+                            ? 'fill-amber-400 text-amber-400'
+                            : 'text-zinc-600 hover:text-amber-400'
+                        }`}
+                      />
+                    </button>
+                  ) : q.favorite ? (
                     <Star
-                      className={`w-4 h-4 transition-colors ${
-                        q.favorite
-                          ? 'fill-amber-400 text-amber-400'
-                          : 'text-zinc-600 hover:text-amber-400'
-                      }`}
+                      className="w-4 h-4 fill-amber-400 text-amber-400 mx-auto"
+                      aria-label="즐겨찾기됨"
                     />
-                  </button>
+                  ) : (
+                    <span className="text-zinc-600 text-xs">-</span>
+                  )}
                 </td>
                 <td className="py-4 px-6">
                   <div className="max-w-md lg:max-w-lg xl:max-w-xl">

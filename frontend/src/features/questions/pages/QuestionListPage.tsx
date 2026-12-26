@@ -6,6 +6,8 @@ import { QuestionSearchFilter } from '../components/QuestionSearchFilter';
 import type { InterviewQuestionListItem, QuestionPageResponse } from '../types/question';
 import type { QuestionSearchCondition, QuestionSort } from '../types/questionSearch';
 import { getQuestionsPage, updateQuestionFavorite } from '../api/questionApi';
+import { isForbiddenError } from '../../../lib/api';
+import { useDemoWritePolicy } from '../../demo-policy/DemoWritePolicyContext';
 
 const DEFAULT_PAGE_SIZE = 10;
 const DEFAULT_SORT: QuestionSort = 'latest';
@@ -20,6 +22,7 @@ const EMPTY_SEARCH_CONDITION: QuestionSearchCondition = {
 };
 
 export const QuestionListPage: React.FC = () => {
+  const { canEditQuestion, refreshPolicy } = useDemoWritePolicy();
   const [appliedCondition, setAppliedCondition] = useState<QuestionSearchCondition>(EMPTY_SEARCH_CONDITION);
   const [sort, setSort] = useState<QuestionSort>(DEFAULT_SORT);
   const [currentPage, setCurrentPage] = useState<number>(0);
@@ -150,6 +153,9 @@ export const QuestionListPage: React.FC = () => {
         );
       }
     } catch (err) {
+      if (isForbiddenError(err)) {
+        void refreshPolicy();
+      }
       setActionError(
         err instanceof Error ? err.message : '즐겨찾기 상태를 변경하는 중 오류가 발생했습니다.'
       );
@@ -288,6 +294,7 @@ export const QuestionListPage: React.FC = () => {
             <div className={isLoading ? 'opacity-60 transition-opacity pointer-events-none' : 'transition-opacity'}>
               <QuestionTable
                 questions={items}
+                canEditQuestion={canEditQuestion}
                 onToggleFavorite={handleToggleFavorite}
                 togglingFavoriteId={togglingFavoriteId}
               />
