@@ -1,8 +1,12 @@
 import { apiRequest } from '../../../lib/api';
 import type {
+  Category,
+  Difficulty,
   InterviewQuestionListItem,
   InterviewQuestionDetail,
   QuestionPageResponse,
+  QuestionSummaryResponse,
+  QuestionType,
   QuestionCreateRequest,
   QuestionUpdateRequest,
   ReviewStatus,
@@ -25,6 +29,14 @@ interface RawQuestionPageResponse {
   totalPages: number;
 }
 
+interface RawQuestionSummaryResponse {
+  totalCount: number;
+  questionTypeCounts: Record<QuestionType, number>;
+  categoryCounts: Record<Category, number>;
+  difficultyCounts: Record<Difficulty, number>;
+  recentQuestions: RawQuestionListItem[];
+}
+
 function mapQuestionListItem(item: RawQuestionListItem): InterviewQuestionListItem {
   return {
     id: item.id,
@@ -39,29 +51,7 @@ function mapQuestionListItem(item: RawQuestionListItem): InterviewQuestionListIt
 }
 
 /**
- * 1. 질문 목록 조회 (GET /questions)
- */
-export async function getQuestions(condition?: QuestionSearchCondition): Promise<InterviewQuestionListItem[]> {
-  let path = '/questions';
-  if (condition) {
-    const params = buildQuestionSearchParams(condition);
-    const queryString = params.toString();
-    if (queryString) {
-      path = `${path}?${queryString}`;
-    }
-  }
-
-  const items = await apiRequest<RawQuestionListItem[]>(path, {
-    method: 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  });
-  return items.map(mapQuestionListItem);
-}
-
-/**
- * 1-1. 질문 목록 페이징 조회 (GET /questions/page)
+ * 1. 질문 목록 페이징 조회 (GET /questions/page)
  */
 export async function getQuestionsPage(
   condition?: QuestionSearchCondition,
@@ -88,6 +78,26 @@ export async function getQuestionsPage(
   return {
     ...data,
     items: (data.items ?? []).map(mapQuestionListItem),
+  };
+}
+
+/**
+ * 1-2. 대시보드 요약 조회 (GET /questions/summary)
+ */
+export async function getQuestionSummary(
+  signal?: AbortSignal
+): Promise<QuestionSummaryResponse> {
+  const data = await apiRequest<RawQuestionSummaryResponse>('/questions/summary', {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    signal,
+  });
+
+  return {
+    ...data,
+    recentQuestions: (data.recentQuestions ?? []).map(mapQuestionListItem),
   };
 }
 

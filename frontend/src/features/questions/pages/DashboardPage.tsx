@@ -1,13 +1,55 @@
-import React from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Plus, ArrowRight, HelpCircle, AlertCircle, FileText, Calendar } from 'lucide-react';
-import type { QuestionsContextType } from '../../../app/App';
+import { getQuestionSummary } from '../api/questionApi';
+import type { QuestionSummaryResponse } from '../types/question';
+import { getUserErrorMessage } from '../../../lib/api';
 import { StatCard } from '../../../components/ui/StatCard';
 import { QuestionSummaryCards } from '../components/QuestionSummaryCards';
 import { Badge } from '../../../components/ui/Badge';
 
 export const DashboardPage: React.FC = () => {
-  const { questions, isLoading, error, refreshQuestions } = useOutletContext<QuestionsContextType>();
+  const [summary, setSummary] = useState<QuestionSummaryResponse | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [error, setError] = useState<Error | null>(null);
+
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const fetchSummary = useCallback(async () => {
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    setIsLoading(true);
+    setError(null);
+    try {
+      const data = await getQuestionSummary(controller.signal);
+      if (controller.signal.aborted) {
+        return;
+      }
+      setSummary(data);
+    } catch (err) {
+      if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+        return;
+      }
+      setError(
+        err instanceof Error
+          ? new Error(getUserErrorMessage(err, '대시보드 데이터를 불러오는 중 오류가 발생했습니다.'))
+          : new Error('대시보드 데이터를 불러오는 중 오류가 발생했습니다.')
+      );
+    } finally {
+      if (!controller.signal.aborted) {
+        setIsLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchSummary();
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, [fetchSummary]);
 
   if (isLoading) {
     return (
@@ -18,15 +60,17 @@ export const DashboardPage: React.FC = () => {
     );
   }
 
-  if (error) {
+  if (error || !summary) {
     return (
       <div className="bg-red-950/10 border border-red-900/30 p-8 rounded-lg text-center max-w-lg mx-auto my-16 space-y-3">
         <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
         <p className="text-red-400 text-sm font-semibold">데이터를 불러오는 중 오류가 발생했습니다.</p>
-        <p className="text-zinc-500 text-xs font-mono whitespace-pre-wrap">{error.message}</p>
+        <p className="text-zinc-500 text-xs font-mono whitespace-pre-wrap">
+          {error?.message ?? '대시보드 데이터를 불러오는 중 오류가 발생했습니다.'}
+        </p>
         <button
           type="button"
-          onClick={() => void refreshQuestions()}
+          onClick={() => void fetchSummary()}
           className="mt-2 inline-flex items-center justify-center px-4 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium rounded border border-zinc-700 transition-colors cursor-pointer"
         >
           다시 시도
@@ -35,15 +79,12 @@ export const DashboardPage: React.FC = () => {
     );
   }
 
-  // Sort and slice for recent questions (up to 4)
-  const recentQuestions = [...questions]
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    .slice(0, 4);
+  const recentQuestions = summary.recentQuestions;
 
   // Stats calculation
-  const totalCount = questions.length;
-  const expectedCount = questions.filter(q => q.questionType === 'EXPECTED').length;
-  const actualCount = questions.filter(q => q.questionType === 'ACTUAL').length;
+  const totalCount = summary.totalCount;
+  const expectedCount = summary.questionTypeCounts.EXPECTED ?? 0;
+  const actualCount = summary.questionTypeCounts.ACTUAL ?? 0;
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('ko-KR', {
@@ -97,7 +138,11 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* Summary Charts Component */}
-      <QuestionSummaryCards questions={questions} />
+      <QuestionSummaryCards
+        totalCount={summary.totalCount}
+        categoryCounts={summary.categoryCounts}
+        difficultyCounts={summary.difficultyCounts}
+      />
 
       {/* Recent Questions Panel */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-6">

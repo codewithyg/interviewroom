@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, Link, useNavigate, useOutletContext } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Edit2, Trash2, Calendar, Clock, Terminal, Star, History } from 'lucide-react';
-import type { QuestionsContextType } from '../../../app/App';
 import { Badge } from '../../../components/ui/Badge';
 import { ResourceErrorState } from '../../../components/ResourceErrorState';
 import { QuestionLearningMaterialsSection } from '../components/QuestionLearningMaterialsSection';
@@ -22,7 +21,6 @@ import {
 export const QuestionDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { refreshQuestions } = useOutletContext<QuestionsContextType>();
 
   const questionId = Number(id);
   const isValidId = Number.isInteger(questionId) && questionId > 0;
@@ -78,7 +76,6 @@ export const QuestionDetailPage: React.FC = () => {
       setActionError(null);
       try {
         await deleteQuestionApi(questionId);
-        await refreshQuestions(); // Update global count
         navigate('/questions');
       } catch (err) {
         setActionError(getUserErrorMessage(err, '질문을 삭제하는 데 실패했습니다.'));

@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { useOutletContext } from 'react-router-dom';
-import type { QuestionsContextType } from '../../../app/App';
 import { QuestionForm, type QuestionFormField } from '../components/QuestionForm';
 import { createQuestion } from '../api/questionApi';
+import type { QuestionCreateRequest } from '../types/question';
 import { extractFormErrors } from '../../../lib/api';
 
 const QUESTION_FORM_FIELDS: readonly QuestionFormField[] = [
@@ -16,24 +15,16 @@ const QUESTION_FORM_FIELDS: readonly QuestionFormField[] = [
 
 export const QuestionCreatePage: React.FC = () => {
   const navigate = useNavigate();
-  const { refreshQuestions } = useOutletContext<QuestionsContextType>();
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [serverErrors, setServerErrors] = useState<Partial<Record<QuestionFormField, string>>>({});
 
-  const handleSubmit = async (data: {
-    question: string;
-    answer: string;
-    category: QuestionsContextType['questions'][0]['category'];
-    difficulty: QuestionsContextType['questions'][0]['difficulty'];
-    questionType: QuestionsContextType['questions'][0]['questionType'];
-  }) => {
+  const handleSubmit = async (data: QuestionCreateRequest) => {
     setIsSubmitting(true);
     setSubmitError(null);
     setServerErrors({});
     try {
       const newQuestion = await createQuestion(data);
-      await refreshQuestions(); // Update the global count in sidebar/header
       if (newQuestion && newQuestion.id) {
         navigate(`/questions/${newQuestion.id}`);
       } else {

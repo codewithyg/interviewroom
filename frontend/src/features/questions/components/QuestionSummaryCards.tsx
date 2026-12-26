@@ -1,28 +1,34 @@
 import React from 'react';
 import { CATEGORIES, DIFFICULTIES } from '../types/question';
-import type { InterviewQuestionListItem } from '../types/question';
+import type { Category, Difficulty } from '../types/question';
 import { Badge } from '../../../components/ui/Badge';
 
 interface QuestionSummaryCardsProps {
-  questions: InterviewQuestionListItem[];
+  totalCount: number;
+  categoryCounts: Record<Category, number>;
+  difficultyCounts: Record<Difficulty, number>;
 }
 
 
-export const QuestionSummaryCards: React.FC<QuestionSummaryCardsProps> = ({ questions }) => {
+export const QuestionSummaryCards: React.FC<QuestionSummaryCardsProps> = ({
+  totalCount,
+  categoryCounts,
+  difficultyCounts,
+}) => {
   // Calculate category stats
   const categoryStats = CATEGORIES.map(category => {
-    const count = questions.filter(q => q.category === category).length;
+    const count = categoryCounts[category] ?? 0;
     return { category, count };
   }).sort((a, b) => b.count - a.count); // sort by count descending
 
   // Calculate difficulty stats
   const difficultyStats = DIFFICULTIES.map(difficulty => {
-    const count = questions.filter(q => q.difficulty === difficulty).length;
+    const count = difficultyCounts[difficulty] ?? 0;
     return { difficulty, count };
   });
 
   const maxCategoryCount = Math.max(...categoryStats.map(s => s.count), 1);
-  const totalQuestions = questions.length || 1;
+  const totalQuestions = totalCount || 1;
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
