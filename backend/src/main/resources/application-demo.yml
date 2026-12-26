@@ -1,0 +1,21 @@
+spring:
+  config:
+    import: "configtree:/run/secrets/"
+
+  datasource:
+    url: ${INTERVIEWROOM_DB_URL}
+    username: ${INTERVIEWROOM_DB_USERNAME}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+
+  sql:
+    init:
+      mode: never
+
+  h2:
+    console:
+      enabled: false
