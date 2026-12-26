@@ -1,11 +1,13 @@
 import React from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useMatch } from 'react-router-dom';
 import { LayoutDashboard, FileText, PlusCircle, BookOpen, Terminal } from 'lucide-react';
 
 export const Sidebar: React.FC = () => {
+  const isNewQuestionPage = Boolean(useMatch({ path: '/questions/new', end: true }));
+
   const menuItems = [
     { path: '/', name: '대시보드', icon: LayoutDashboard },
-    { path: '/questions', name: '면접 질문', icon: FileText },
+    { path: '/questions', name: '질문 목록', icon: FileText },
     { path: '/questions/new', name: '질문 등록', icon: PlusCircle },
     { path: '/learning-materials', name: '학습 자료', icon: BookOpen },
   ];
@@ -25,9 +27,6 @@ export const Sidebar: React.FC = () => {
 
       {/* Navigation Menu */}
       <nav className="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto">
-        <div className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest px-3 mb-2">
-          관리
-        </div>
         {menuItems.map((item) => {
           const Icon = item.icon;
           return (
@@ -41,7 +40,7 @@ export const Sidebar: React.FC = () => {
                     : 'text-zinc-400 border-transparent hover:bg-zinc-900 hover:text-zinc-200'
                 }`
               }
-              end={item.path === '/'}
+              end={item.path === '/' || (item.path === '/questions' && isNewQuestionPage)}
             >
               <Icon className="w-4 h-4 shrink-0" />
               <span>{item.name}</span>
