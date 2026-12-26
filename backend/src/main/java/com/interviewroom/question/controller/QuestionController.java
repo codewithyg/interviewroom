@@ -3,6 +3,7 @@ package com.interviewroom.question.controller;
 import com.interviewroom.question.dto.QuestionCreateRequest;
 import com.interviewroom.question.dto.QuestionDetailResponse;
 import com.interviewroom.question.dto.QuestionListResponse;
+import com.interviewroom.question.dto.QuestionSummaryResponse;
 import com.interviewroom.question.dto.QuestionUpdateRequest;
 import com.interviewroom.question.dto.request.QuestionSearchCondition;
 import com.interviewroom.question.exception.InvalidQuestionPageException;
@@ -37,6 +38,11 @@ public class QuestionController {
     public ResponseEntity<List<QuestionListResponse>> getQuestions(
             @Valid @ModelAttribute QuestionSearchCondition condition) {
         return ResponseEntity.ok(questionService.getQuestions(condition));
+    }
+
+    @GetMapping("/summary")
+    public ResponseEntity<QuestionSummaryResponse> getQuestionSummary() {
+        return ResponseEntity.ok(questionService.getQuestionSummary());
     }
 
     @GetMapping("/{questionId}")

@@ -1,8 +1,12 @@
 package com.interviewroom.question.repository;
 
+import com.interviewroom.question.domain.Category;
+import com.interviewroom.question.domain.Difficulty;
 import com.interviewroom.question.domain.InterviewQuestion;
+import com.interviewroom.question.domain.QuestionType;
 import com.interviewroom.question.dto.request.QuestionSearchCondition;
 import com.querydsl.core.BooleanBuilder;
+import com.querydsl.core.types.dsl.EnumPath;
 import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
@@ -13,7 +17,9 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.util.StringUtils;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 import static com.interviewroom.question.domain.QInterviewQuestion.interviewQuestion;
 
@@ -57,6 +63,51 @@ public class InterviewQuestionQueryRepositoryImpl implements InterviewQuestionQu
                 .fetchOne();
 
         return new PageImpl<>(content, pageable, totalElements);
+    }
+
+    @Override
+    public Map<QuestionType, Long> countByQuestionType() {
+        return countBy(interviewQuestion.questionType, QuestionType.class);
+    }
+
+    @Override
+    public Map<Category, Long> countByCategory() {
+        return countBy(interviewQuestion.category, Category.class);
+    }
+
+    @Override
+    public Map<Difficulty, Long> countByDifficulty() {
+        return countBy(interviewQuestion.difficulty, Difficulty.class);
+    }
+
+    private <E extends Enum<E>> Map<E, Long> countBy(EnumPath<E> field, Class<E> type) {
+        Map<E, Long> counts = new EnumMap<>(type);
+        for (E value : type.getEnumConstants()) {
+            counts.put(value, 0L);
+        }
+
+        var count = interviewQuestion.id.count();
+        var rows = new JPAQueryFactory(em)
+                .select(field, count)
+                .from(interviewQuestion)
+                .groupBy(field)
+                .fetch();
+        for (var row : rows) {
+            E value = row.get(field);
+            if (value != null) {
+                counts.put(value, row.get(count));
+            }
+        }
+        return counts;
+    }
+
+    @Override
+    public List<InterviewQuestion> findRecent(int limit) {
+        return new JPAQueryFactory(em)
+                .selectFrom(interviewQuestion)
+                .orderBy(interviewQuestion.createdAt.desc(), interviewQuestion.id.desc())
+                .limit(limit)
+                .fetch();
     }
 
     private BooleanBuilder buildFilters(QuestionSearchCondition condition) {
