@@ -1,0 +1,14 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:interviewroom-test
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+
+  h2:
+    console:
+      enabled: false
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
