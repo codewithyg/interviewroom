@@ -5,6 +5,7 @@ import { getLearningMaterialsPage } from '../api/learningMaterialApi';
 import type { LearningMaterialPageResponse } from '../types/learningMaterial';
 import { LearningMaterialTable } from '../components/LearningMaterialTable';
 import { getUserErrorMessage } from '../../../lib/api';
+import { useDemoWritePolicy } from '../../demo-policy/DemoWritePolicyContext';
 
 const DEFAULT_PAGE_SIZE = 10;
 
@@ -15,6 +16,7 @@ function parsePageParam(rawPage: string | null): number {
 }
 
 export const LearningMaterialListPage: React.FC = () => {
+  const { canManageLearningMaterials } = useDemoWritePolicy();
   const [searchParams, setSearchParams] = useSearchParams();
   const currentPage = parsePageParam(searchParams.get('page'));
 
@@ -116,13 +118,15 @@ export const LearningMaterialListPage: React.FC = () => {
             면접 준비에 활용하는 책, 강의, 문서 등 학습 자료를 관리합니다.
           </p>
         </div>
-        <Link
-          to="/learning-materials/new"
-          className="inline-flex items-center justify-center space-x-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white rounded text-sm font-medium transition-colors shadow-sm self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>학습 자료 등록</span>
-        </Link>
+        {canManageLearningMaterials && (
+          <Link
+            to="/learning-materials/new"
+            className="inline-flex items-center justify-center space-x-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white rounded text-sm font-medium transition-colors shadow-sm self-start sm:self-auto"
+          >
+            <Plus className="w-4 h-4" />
+            <span>학습 자료 등록</span>
+          </Link>
+        )}
       </div>
 
       {/* Main Content */}
@@ -151,7 +155,10 @@ export const LearningMaterialListPage: React.FC = () => {
       ) : (
         <div className="space-y-4">
           <div className={isLoading ? 'opacity-60 transition-opacity pointer-events-none' : 'transition-opacity'}>
-            <LearningMaterialTable materials={items} />
+            <LearningMaterialTable
+              materials={items}
+              canCreate={canManageLearningMaterials}
+            />
           </div>
 
           <div className="bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

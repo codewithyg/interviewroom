@@ -11,7 +11,8 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { Badge } from '../../../components/ui/Badge';
-import { getUserErrorMessage } from '../../../lib/api';
+import { getUserErrorMessage, isForbiddenError } from '../../../lib/api';
+import { useDemoWritePolicy } from '../../demo-policy/DemoWritePolicyContext';
 import {
   getLearningMaterialsPage,
   getQuestionLearningMaterials,
@@ -34,6 +35,8 @@ interface QuestionLearningMaterialsSectionProps {
 export const QuestionLearningMaterialsSection: React.FC<QuestionLearningMaterialsSectionProps> = ({
   questionId,
 }) => {
+  const { canEditQuestion, canManageLearningMaterials, refreshPolicy } = useDemoWritePolicy();
+  const canEditLinks = canEditQuestion(questionId);
   const [linkedMaterials, setLinkedMaterials] = useState<LearningMaterial[]>([]);
   const [candidatePageData, setCandidatePageData] = useState<LearningMaterialPageResponse | null>(null);
   const [candidatePage, setCandidatePage] = useState<number>(0);
@@ -207,6 +210,9 @@ export const QuestionLearningMaterialsSection: React.FC<QuestionLearningMaterial
       await linkQuestionLearningMaterial(questionId, materialId);
       await refreshLinkedMaterials();
     } catch (err) {
+      if (isForbiddenError(err)) {
+        void refreshPolicy();
+      }
       setActionError(
         getUserErrorMessage(err, '학습 자료를 연결하는 중 오류가 발생했습니다.')
       );
@@ -224,6 +230,9 @@ export const QuestionLearningMaterialsSection: React.FC<QuestionLearningMaterial
       await unlinkQuestionLearningMaterial(questionId, materialId);
       await refreshLinkedMaterials();
     } catch (err) {
+      if (isForbiddenError(err)) {
+        void refreshPolicy();
+      }
       setActionError(
         getUserErrorMessage(err, '학습 자료 연결을 해제하는 중 오류가 발생했습니다.')
       );
@@ -244,13 +253,15 @@ export const QuestionLearningMaterialsSection: React.FC<QuestionLearningMaterial
           </span>
         </div>
 
-        <Link
-          to="/learning-materials/new"
-          className="inline-flex items-center gap-1 text-xs text-indigo-400 hover:text-indigo-300 transition-colors"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>새 학습 자료 등록</span>
-        </Link>
+        {canManageLearningMaterials && (
+          <Link
+            to="/learning-materials/new"
+            className="inline-flex items-center gap-1 text-xs text-indigo-400 hover:text-indigo-300 transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>새 학습 자료 등록</span>
+          </Link>
+        )}
       </div>
 
       {isLoading ? (
@@ -304,22 +315,25 @@ export const QuestionLearningMaterialsSection: React.FC<QuestionLearningMaterial
                     </Link>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => void handleUnlink(material.id)}
-                    disabled={isProcessing}
-                    aria-label={`${material.title} 연결 해제`}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 border border-zinc-800 hover:border-red-500/40 hover:bg-red-950/20 text-zinc-400 hover:text-red-300 rounded text-xs transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
-                  >
-                    <Unlink className="w-3 h-3" />
-                    <span>{unlinkingId === material.id ? '해제 중...' : '해제'}</span>
-                  </button>
+                  {canEditLinks && (
+                    <button
+                      type="button"
+                      onClick={() => void handleUnlink(material.id)}
+                      disabled={isProcessing}
+                      aria-label={`${material.title} 연결 해제`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 border border-zinc-800 hover:border-red-500/40 hover:bg-red-950/20 text-zinc-400 hover:text-red-300 rounded text-xs transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
+                    >
+                      <Unlink className="w-3 h-3" />
+                      <span>{unlinkingId === material.id ? '해제 중...' : '해제'}</span>
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
           )}
 
           {/* Link Material Controls */}
+          {canEditLinks && (
           <div className="bg-zinc-950/70 border border-zinc-800/80 rounded-md p-4 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-zinc-400 flex items-center gap-1.5">
@@ -336,12 +350,14 @@ export const QuestionLearningMaterialsSection: React.FC<QuestionLearningMaterial
             {candidateTotalElements === 0 ? (
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-zinc-400">
                 <span>등록된 학습 자료가 없습니다.</span>
-                <Link
-                  to="/learning-materials/new"
-                  className="inline-flex items-center gap-1 text-indigo-400 hover:text-indigo-300 font-medium"
-                >
-                  <span>학습 자료 등록하러 가기 &rarr;</span>
-                </Link>
+                {canManageLearningMaterials && (
+                  <Link
+                    to="/learning-materials/new"
+                    className="inline-flex items-center gap-1 text-indigo-400 hover:text-indigo-300 font-medium"
+                  >
+                    <span>학습 자료 등록하러 가기 &rarr;</span>
+                  </Link>
+                )}
               </div>
             ) : isMaxReached ? (
               <p className="text-xs text-zinc-500">
@@ -373,12 +389,14 @@ export const QuestionLearningMaterialsSection: React.FC<QuestionLearningMaterial
                         ? '현재 페이지의 학습 자료가 모두 이미 이 질문에 연결되어 있습니다. 다른 페이지에서 선택해 주세요.'
                         : '등록된 모든 학습 자료가 이미 이 질문에 연결되어 있습니다.'}
                     </span>
-                    <Link
-                      to="/learning-materials/new"
-                      className="inline-flex items-center gap-1 text-indigo-400 hover:text-indigo-300 font-medium shrink-0"
-                    >
-                      <span>새 학습 자료 등록 &rarr;</span>
-                    </Link>
+                    {canManageLearningMaterials && (
+                      <Link
+                        to="/learning-materials/new"
+                        className="inline-flex items-center gap-1 text-indigo-400 hover:text-indigo-300 font-medium shrink-0"
+                      >
+                        <span>새 학습 자료 등록 &rarr;</span>
+                      </Link>
+                    )}
                   </div>
                 ) : (
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
@@ -449,6 +467,7 @@ export const QuestionLearningMaterialsSection: React.FC<QuestionLearningMaterial
               </div>
             )}
           </div>
+          )}
         </div>
       )}
     </section>

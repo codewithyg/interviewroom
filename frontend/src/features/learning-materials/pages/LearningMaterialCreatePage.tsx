@@ -3,13 +3,21 @@ import { Link, useNavigate } from 'react-router-dom';
 import { createLearningMaterial } from '../api/learningMaterialApi';
 import { LearningMaterialForm } from '../components/LearningMaterialForm';
 import type { LearningMaterialCreateRequest } from '../types/learningMaterial';
-import { extractFormErrors } from '../../../lib/api';
+import { extractFormErrors, isForbiddenError } from '../../../lib/api';
+import { useDemoWritePolicy } from '../../demo-policy/DemoWritePolicyContext';
+import { WritePolicyNotice } from '../../demo-policy/WritePolicyNotice';
 
 type FormField = 'title' | 'type' | 'url' | 'note';
 const MATERIAL_FORM_FIELDS: readonly FormField[] = ['title', 'type', 'url', 'note'];
 
 export const LearningMaterialCreatePage: React.FC = () => {
   const navigate = useNavigate();
+  const {
+    isLoading: isPolicyLoading,
+    isError: isPolicyError,
+    canManageLearningMaterials,
+    refreshPolicy,
+  } = useDemoWritePolicy();
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [serverErrors, setServerErrors] = useState<Partial<Record<FormField, string>>>({});
@@ -23,6 +31,9 @@ export const LearningMaterialCreatePage: React.FC = () => {
       await createLearningMaterial(data);
       navigate('/learning-materials');
     } catch (err) {
+      if (isForbiddenError(err)) {
+        void refreshPolicy();
+      }
       const parsed = extractFormErrors(
         err,
         MATERIAL_FORM_FIELDS,
@@ -38,6 +49,39 @@ export const LearningMaterialCreatePage: React.FC = () => {
   const handleCancel = () => {
     navigate('/learning-materials');
   };
+
+  if (isPolicyLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 space-y-4">
+        <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+        <p className="text-zinc-400 text-xs">권한 정보를 확인하는 중...</p>
+      </div>
+    );
+  }
+
+  if (isPolicyError) {
+    return (
+      <WritePolicyNotice
+        isError
+        title="등록 권한을 확인할 수 없습니다"
+        description="권한 정보를 불러오지 못해 등록 화면을 표시할 수 없습니다. 잠시 후 다시 시도해 주세요."
+        backTo="/learning-materials"
+        backLabel="학습 자료 목록으로"
+        onRetry={() => void refreshPolicy()}
+      />
+    );
+  }
+
+  if (!canManageLearningMaterials) {
+    return (
+      <WritePolicyNotice
+        title="학습 자료 등록 권한이 없습니다"
+        description="데모 환경에서는 학습 자료를 등록할 수 없습니다."
+        backTo="/learning-materials"
+        backLabel="학습 자료 목록으로"
+      />
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-4xl w-full mx-auto">

@@ -6,7 +6,9 @@ import {
   getLearningMaterial,
   updateLearningMaterial,
 } from '../api/learningMaterialApi';
-import { extractFormErrors, getUserErrorMessage, isNotFoundError } from '../../../lib/api';
+import { extractFormErrors, getUserErrorMessage, isForbiddenError, isNotFoundError } from '../../../lib/api';
+import { useDemoWritePolicy } from '../../demo-policy/DemoWritePolicyContext';
+import { WritePolicyNotice } from '../../demo-policy/WritePolicyNotice';
 import type {
   LearningMaterial,
   LearningMaterialUpdateRequest,
@@ -18,6 +20,12 @@ const MATERIAL_FORM_FIELDS: readonly FormField[] = ['title', 'type', 'url', 'not
 export const LearningMaterialEditPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const {
+    isLoading: isPolicyLoading,
+    isError: isPolicyError,
+    canManageLearningMaterials,
+    refreshPolicy,
+  } = useDemoWritePolicy();
 
   const materialId = Number(id);
   const isValidId = Number.isInteger(materialId) && materialId > 0;
@@ -61,11 +69,14 @@ export const LearningMaterialEditPage: React.FC = () => {
   }, [isValidId, materialId]);
 
   useEffect(() => {
+    if (!canManageLearningMaterials) {
+      return;
+    }
     void fetchMaterial();
     return () => {
       abortControllerRef.current?.abort();
     };
-  }, [fetchMaterial]);
+  }, [canManageLearningMaterials, fetchMaterial]);
 
   const handleSubmit = async (data: LearningMaterialUpdateRequest) => {
     setIsSubmitting(true);
@@ -76,6 +87,9 @@ export const LearningMaterialEditPage: React.FC = () => {
       await updateLearningMaterial(materialId, data);
       navigate(`/learning-materials/${materialId}`);
     } catch (err) {
+      if (isForbiddenError(err)) {
+        void refreshPolicy();
+      }
       const parsed = extractFormErrors(
         err,
         MATERIAL_FORM_FIELDS,
@@ -92,6 +106,51 @@ export const LearningMaterialEditPage: React.FC = () => {
     navigate(`/learning-materials/${materialId}`);
   };
 
+  if (isPolicyLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 space-y-4">
+        <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+        <p className="text-zinc-400 text-xs">권한 정보를 확인하는 중...</p>
+      </div>
+    );
+  }
+
+  if (!isValidId) {
+    return (
+      <ResourceErrorState
+        isNotFound={true}
+        notFoundTitle="학습 자료를 찾을 수 없음"
+        notFoundDescription="수정할 학습 자료를 찾을 수 없거나 이미 삭제되었습니다."
+        backTo="/learning-materials"
+        backLabel="학습 자료 목록으로"
+      />
+    );
+  }
+
+  if (isPolicyError) {
+    return (
+      <WritePolicyNotice
+        isError
+        title="수정 권한을 확인할 수 없습니다"
+        description="권한 정보를 불러오지 못해 편집 화면을 표시할 수 없습니다. 잠시 후 다시 시도해 주세요."
+        backTo={`/learning-materials/${materialId}`}
+        backLabel="학습 자료 상세로 돌아가기"
+        onRetry={() => void refreshPolicy()}
+      />
+    );
+  }
+
+  if (!canManageLearningMaterials) {
+    return (
+      <WritePolicyNotice
+        title="학습 자료 수정 권한이 없습니다"
+        description="데모 환경에서는 학습 자료를 수정할 수 없습니다."
+        backTo={`/learning-materials/${materialId}`}
+        backLabel="학습 자료 상세로 돌아가기"
+      />
+    );
+  }
+
   if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center py-24 space-y-4">
@@ -103,8 +162,8 @@ export const LearningMaterialEditPage: React.FC = () => {
     );
   }
 
-  if (!isValidId || error || !material) {
-    const isNotFound = !isValidId || isNotFoundError(error);
+  if (error || !material) {
+    const isNotFound = isNotFoundError(error);
     return (
       <ResourceErrorState
         isNotFound={isNotFound}
