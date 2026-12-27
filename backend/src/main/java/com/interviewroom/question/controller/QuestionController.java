@@ -36,7 +36,7 @@ public class QuestionController {
             @Valid @RequestBody QuestionCreateRequest request,
             HttpServletRequest httpRequest) {
         QuestionDetailResponse response = questionService.createQuestion(request);
-        demoWritePolicy.recordCreation(httpRequest, response.getId());
+        demoWritePolicy.recordCreation(httpRequest, DemoWritePolicy.Resource.QUESTION, response.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -71,7 +71,7 @@ public class QuestionController {
             @PathVariable Long questionId,
             HttpServletRequest httpRequest) {
         questionService.deleteQuestion(questionId);
-        demoWritePolicy.recordDeletion(httpRequest, questionId);
+        demoWritePolicy.recordDeletion(httpRequest, DemoWritePolicy.Resource.QUESTION, questionId);
         return ResponseEntity.noContent().build();
     }
 

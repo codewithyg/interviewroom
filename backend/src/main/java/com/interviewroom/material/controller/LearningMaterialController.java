@@ -1,9 +1,11 @@
 package com.interviewroom.material.controller;
 
+import com.interviewroom.global.web.DemoWritePolicy;
 import com.interviewroom.material.dto.LearningMaterialRequest;
 import com.interviewroom.material.dto.LearningMaterialResponse;
 import com.interviewroom.material.exception.InvalidLearningMaterialPageException;
 import com.interviewroom.material.service.LearningMaterialService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -18,14 +20,20 @@ import java.util.List;
 public class LearningMaterialController {
 
     private final LearningMaterialService materialService;
+    private final DemoWritePolicy demoWritePolicy;
 
-    public LearningMaterialController(LearningMaterialService materialService) {
+    public LearningMaterialController(LearningMaterialService materialService, DemoWritePolicy demoWritePolicy) {
         this.materialService = materialService;
+        this.demoWritePolicy = demoWritePolicy;
     }
 
     @PostMapping
-    public ResponseEntity<LearningMaterialResponse> createMaterial(@Valid @RequestBody LearningMaterialRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(materialService.createMaterial(request));
+    public ResponseEntity<LearningMaterialResponse> createMaterial(
+            @Valid @RequestBody LearningMaterialRequest request,
+            HttpServletRequest httpRequest) {
+        LearningMaterialResponse response = materialService.createMaterial(request);
+        demoWritePolicy.recordCreation(httpRequest, DemoWritePolicy.Resource.LEARNING_MATERIAL, response.id());
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping
@@ -69,8 +77,10 @@ public class LearningMaterialController {
 
     @DeleteMapping("/{materialId}")
     public ResponseEntity<Void> deleteMaterial(
-            @PathVariable Long materialId) {
-        materialService.deleteMaterial(materialId);
+            @PathVariable Long materialId,
+            HttpServletRequest httpRequest) {
+        materialService.deleteMaterial(materialId, demoWritePolicy.isEnabled());
+        demoWritePolicy.recordDeletion(httpRequest, DemoWritePolicy.Resource.LEARNING_MATERIAL, materialId);
         return ResponseEntity.noContent().build();
     }
 
