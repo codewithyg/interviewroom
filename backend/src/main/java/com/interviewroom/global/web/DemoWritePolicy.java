@@ -79,10 +79,6 @@ public class DemoWritePolicy implements HandlerInterceptor {
         return true;
     }
 
-    public boolean isEnabled() {
-        return enabled;
-    }
-
     public Snapshot snapshot(HttpServletRequest request) {
         HttpSession session = enabled ? request.getSession(false) : null;
         if (session == null) {

@@ -79,7 +79,7 @@ public class LearningMaterialController {
     public ResponseEntity<Void> deleteMaterial(
             @PathVariable Long materialId,
             HttpServletRequest httpRequest) {
-        materialService.deleteMaterial(materialId, demoWritePolicy.isEnabled());
+        materialService.deleteMaterial(materialId);
         demoWritePolicy.recordDeletion(httpRequest, DemoWritePolicy.Resource.LEARNING_MATERIAL, materialId);
         return ResponseEntity.noContent().build();
     }
