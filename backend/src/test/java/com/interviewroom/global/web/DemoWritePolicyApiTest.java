@@ -4,6 +4,7 @@ import com.interviewroom.material.domain.LearningMaterial;
 import com.interviewroom.material.domain.LearningMaterialType;
 import com.interviewroom.material.dto.LearningMaterialResponse;
 import com.interviewroom.material.repository.LearningMaterialRepository;
+import com.interviewroom.material.repository.QuestionLearningMaterialRepository;
 import com.interviewroom.material.service.QuestionLearningMaterialService;
 import com.interviewroom.question.domain.Category;
 import com.interviewroom.question.domain.Difficulty;
@@ -79,6 +80,8 @@ class DemoWritePolicyApiTest {
     private LearningMaterialRepository materials;
     @Autowired
     private QuestionLearningMaterialService links;
+    @Autowired
+    private QuestionLearningMaterialRepository linkRepository;
     @Autowired
     private JdbcTemplate jdbc;
 
@@ -292,48 +295,103 @@ class DemoWritePolicyApiTest {
     }
 
     @Test
-    @DisplayName("자료 소유자만 여러 질문에서 해당 자료의 연결과 자료를 함께 삭제할 수 있다.")
-    void deletesOnlyOwnedMaterialAndItsLinks() throws Exception {
-        var owner = createMaterial(null);
-        var first = createQuestion(null);
-        var second = createQuestion(owner.session());
-        long sample = saveMaterial();
-        var other = createMaterial(first.session());
-        forbidden(put(LINK, first.id(), owner.id()).session(owner.session()));
-        mockMvc.perform(put(LINK, first.id(), owner.id()).session(first.session())).andExpect(status().isNoContent());
-        forbidden(delete(LINK, first.id(), owner.id()).session(owner.session()));
-        links.linkMaterial(second.id(), owner.id());
-        links.linkMaterial(first.id(), sample);
-        links.linkMaterial(second.id(), other.id());
+    @DisplayName("다른 세션의 질문에 연결된 자료는 등록 세션에도 409를 반환하고 연결과 권한을 유지한다.")
+    void rejectsDeletionOfMaterialLinkedByAnotherSession() throws Exception {
+        var question = createQuestion(null);
+        var material = createMaterial(null);
+        forbidden(put(LINK, question.id(), material.id()).session(material.session()));
+        mockMvc.perform(put(LINK, question.id(), material.id()).session(question.session()))
+                .andExpect(status().isNoContent());
+        forbidden(delete(LINK, question.id(), material.id()).session(material.session()));
 
-        forbidden(delete(MATERIAL, owner.id()).session(first.session()));
-        assertThat(materials.existsById(owner.id())).isTrue();
-        assertThat(links.getMaterials(first.id())).extracting(LearningMaterialResponse::id)
-                .containsExactly(owner.id(), sample);
-        assertThat(links.getMaterials(second.id())).extracting(LearningMaterialResponse::id)
-                .containsExactly(owner.id(), other.id());
+        assertDeleteConflict(material);
 
-        mockMvc.perform(delete(MATERIAL, owner.id()).session(owner.session())).andExpect(status().isNoContent());
-        assertPolicy(owner.session(), List.of(second.id()));
-        assertPolicy(first.session(), List.of(first.id()), other.id());
-        assertThat(materials.existsById(owner.id())).isFalse();
-        assertThat(links.getMaterials(first.id())).extracting(LearningMaterialResponse::id).containsExactly(sample);
-        assertThat(links.getMaterials(second.id())).extracting(LearningMaterialResponse::id).containsExactly(other.id());
+        assertThat(materials.existsById(material.id())).isTrue();
+        assertThat(links.getMaterials(question.id())).extracting(LearningMaterialResponse::id)
+                .containsExactly(material.id());
+        assertPolicy(material.session(), List.of(), material.id());
     }
 
     @Test
-    @DisplayName("자료 삭제가 커밋 시 실패하면 질문 연결을 롤백하고 세션 권한을 유지한다.")
-    void rollsBackLinksAndKeepsOwnershipOnDeleteFailure() throws Exception {
-        var owner = createMaterial(null);
+    @DisplayName("연결된 자료와 샘플 자료의 삭제 권한을 연결 여부보다 먼저 검사한다.")
+    void checksOwnershipBeforeMaterialConflict() throws Exception {
         var question = createQuestion(null);
-        links.linkMaterial(question.id(), owner.id());
+        var material = createMaterial(null);
+        long sample = saveMaterial();
+        links.linkMaterial(question.id(), material.id());
+        links.linkMaterial(question.id(), sample);
+
+        forbidden(delete(MATERIAL, material.id()).session(question.session()));
+        assertThat(forbidden(delete(MATERIAL, material.id()))).isNull();
+        forbidden(delete(MATERIAL, sample).session(material.session()));
+
+        assertThat(materials.existsById(material.id())).isTrue();
+        assertThat(materials.existsById(sample)).isTrue();
+        assertThat(links.getMaterials(question.id())).extracting(LearningMaterialResponse::id)
+                .containsExactly(material.id(), sample);
+        assertPolicy(question.session(), List.of(question.id()));
+        assertPolicy(material.session(), List.of(), material.id());
+    }
+
+    @Test
+    @DisplayName("각 질문의 등록 세션이 마지막 연결까지 해제해야 자료를 삭제하고 권한을 제거한다.")
+    void deletesMaterialOnlyAfterLastLinkIsRemoved() throws Exception {
+        var material = createMaterial(null);
+        var first = createQuestion(null);
+        var second = createQuestion(material.session());
+        mockMvc.perform(put(LINK, first.id(), material.id()).session(first.session()))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(put(LINK, second.id(), material.id()).session(second.session()))
+                .andExpect(status().isNoContent());
+
+        assertDeleteConflict(material);
+        assertThat(links.getMaterials(first.id())).extracting(LearningMaterialResponse::id)
+                .containsExactly(material.id());
+        assertThat(links.getMaterials(second.id())).extracting(LearningMaterialResponse::id)
+                .containsExactly(material.id());
+
+        mockMvc.perform(delete(LINK, first.id(), material.id()).session(first.session()))
+                .andExpect(status().isNoContent());
+        assertDeleteConflict(material);
+        assertThat(links.getMaterials(first.id())).isEmpty();
+        assertThat(links.getMaterials(second.id())).extracting(LearningMaterialResponse::id)
+                .containsExactly(material.id());
+        assertPolicy(material.session(), List.of(second.id()), material.id());
+
+        mockMvc.perform(delete(LINK, second.id(), material.id()).session(second.session()))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(delete(MATERIAL, material.id()).session(material.session())).andExpect(status().isNoContent());
+        mockMvc.perform(get(MATERIAL, material.id())).andExpect(status().isNotFound());
+        assertPolicy(material.session(), List.of(second.id()));
+    }
+
+    @Test
+    @DisplayName("질문을 삭제하면 연결만 제거하고 다른 세션의 학습 자료와 권한은 유지한다.")
+    void deletingQuestionPreservesMaterialAndOwnership() throws Exception {
+        var question = createQuestion(null);
+        var material = createMaterial(null);
+        links.linkMaterial(question.id(), material.id());
+
+        mockMvc.perform(delete(QUESTION, question.id()).session(question.session())).andExpect(status().isNoContent());
+
+        assertThat(questions.existsById(question.id())).isFalse();
+        assertThat(linkRepository.countByQuestionId(question.id())).isZero();
+        mockMvc.perform(get(MATERIAL, material.id())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(material.id()));
+        assertPolicy(question.session(), List.of());
+        assertPolicy(material.session(), List.of(), material.id());
+    }
+
+    @Test
+    @DisplayName("연결이 없는 자료 삭제가 커밋 시 실패하면 자료와 세션 권한을 유지한다.")
+    void keepsOwnershipOnDeleteCommitFailure() throws Exception {
+        var owner = createMaterial(null);
         jdbc.execute("create table delete_guard (material_id bigint references learning_materials(id))");
         try {
             jdbc.update("insert into delete_guard values (?)", owner.id());
             assertThatThrownBy(() -> mockMvc.perform(delete(MATERIAL, owner.id()).session(owner.session())))
                     .hasRootCauseInstanceOf(SQLIntegrityConstraintViolationException.class);
             assertThat(materials.existsById(owner.id())).isTrue();
-            assertThat(links.getMaterials(question.id())).extracting(LearningMaterialResponse::id).containsExactly(owner.id());
             assertPolicy(owner.session(), List.of(), owner.id());
         } finally {
             jdbc.execute("drop table delete_guard");
@@ -358,6 +416,14 @@ class DemoWritePolicyApiTest {
             mockMvc.perform(delete(QUESTION, firstId).session(session)).andExpect(status().isNoContent());
             mockMvc.perform(delete(QUESTION, secondId).session(session)).andExpect(status().isNoContent());
         }
+    }
+
+    private void assertDeleteConflict(CreatedResource material) throws Exception {
+        mockMvc.perform(delete(MATERIAL, material.id()).session(material.session()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value("질문에 연결된 학습 자료입니다. 연결을 먼저 해제해주세요."))
+                .andExpect(jsonPath("$.errors").isEmpty());
     }
 
     private void assertPolicy(MockHttpSession session, List<Long> questionIds, Long... materialIds) throws Exception {
