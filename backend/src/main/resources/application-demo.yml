@@ -23,3 +23,5 @@ spring:
 interviewroom:
   demo:
     write-policy-enabled: true
+server:
+  forward-headers-strategy: framework
