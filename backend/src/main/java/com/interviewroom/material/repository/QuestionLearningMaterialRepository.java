@@ -26,6 +26,10 @@ public interface QuestionLearningMaterialRepository extends JpaRepository<Questi
     long countByQuestionId(Long questionId);
 
     @Modifying
+    @Query("delete from QuestionLearningMaterial link where link.material.id = :materialId")
+    void deleteLinksByMaterialId(@Param("materialId") Long materialId);
+
+    @Modifying
     @Query("""
             delete from QuestionLearningMaterial link
             where link.question.id = :questionId and link.material.id = :materialId

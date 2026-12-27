@@ -2,6 +2,7 @@ package com.interviewroom.global.web;
 
 import com.interviewroom.material.domain.LearningMaterial;
 import com.interviewroom.material.domain.LearningMaterialType;
+import com.interviewroom.material.dto.LearningMaterialResponse;
 import com.interviewroom.material.repository.LearningMaterialRepository;
 import com.interviewroom.material.service.QuestionLearningMaterialService;
 import com.interviewroom.question.domain.Category;
@@ -19,17 +20,21 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.ObjectMapper;
 
+import java.sql.SQLIntegrityConstraintViolationException;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.arrayContainingInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -48,6 +53,9 @@ class DemoWritePolicyApiTest {
     private static final String LINK = LINKS + "/{materialId}";
     private static final String MATERIALS = "/api/v1/learning-materials";
     private static final String MATERIAL = MATERIALS + "/{materialId}";
+    private static final String CREATE_MATERIAL = """
+            {"title":"새 자료","type":"BOOK"}
+            """;
     private static final String CREATE = """
             {"question":"새 질문","answer":"답변","category":"SPRING","difficulty":"NORMAL","questionType":"EXPECTED"}
             """;
@@ -71,6 +79,8 @@ class DemoWritePolicyApiTest {
     private LearningMaterialRepository materials;
     @Autowired
     private QuestionLearningMaterialService links;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @AfterEach
     void clearData() {
@@ -81,7 +91,8 @@ class DemoWritePolicyApiTest {
     @Test
     @DisplayName("세션 없이 정책을 조회하면 세션을 만들지 않고 빈 목록을 반환한다.")
     void readsPolicyWithoutStartingSession() throws Exception {
-        assertEditableQuestions(null);
+        assertPolicy(null, List.of());
+        assertPolicy(new MockHttpSession(), List.of());
     }
 
     @Test
@@ -94,13 +105,13 @@ class DemoWritePolicyApiTest {
         var second = createQuestion(first.session());
         var other = createQuestion(null);
 
-        assertEditableQuestions(first.session(), first.id(), second.id());
-        assertEditableQuestions(other.session(), other.id());
-        assertEditableQuestions(null);
+        assertPolicy(first.session(), List.of(first.id(), second.id()));
+        assertPolicy(other.session(), List.of(other.id()));
+        assertPolicy(null, List.of());
 
         mockMvc.perform(delete(QUESTION, first.id()).session(first.session()))
                 .andExpect(status().isNoContent());
-        assertEditableQuestions(first.session(), second.id());
+        assertPolicy(first.session(), List.of(second.id()));
     }
 
     @Test
@@ -220,17 +231,15 @@ class DemoWritePolicyApiTest {
     }
 
     @Test
-    @DisplayName("학습 자료는 세션 없이 조회할 수 있고 질문 등록 세션도 변경할 수 없다.")
-    void protectsMaterialWritesAndAllowsPublicReads() throws Exception {
-        long id = saveMaterial();
-        var session = createQuestion(null).session();
-        String body = """
-                {"title":"새 자료","type":"BOOK"}
-                """;
-        forbidden(post(MATERIALS).contentType(MediaType.APPLICATION_JSON).content(body).session(session));
-        forbidden(patch(MATERIAL, id).contentType(MediaType.APPLICATION_JSON).content(body).session(session));
+    @DisplayName("샘플 자료는 공개 조회할 수 있지만 같은 ID의 질문을 등록한 세션도 변경할 수 없다.")
+    void protectsSampleMaterialWithSameIdAsOwnedQuestion() throws Exception {
+        var question = createQuestion(null);
+        long id = question.id();
+        var session = question.session();
+        jdbc.update("insert into learning_materials (id, title, type) values (?, ?, ?)", id, "스프링 가이드", "DOCUMENT");
+        assertPolicy(session, List.of(id));
+        forbidden(updateMaterial(id).session(session));
         forbidden(delete(MATERIAL, id).session(session));
-        forbidden(post(MATERIALS).contentType(MediaType.APPLICATION_JSON).content(body));
 
         mockMvc.perform(get(MATERIALS)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(id));
@@ -238,6 +247,97 @@ class DemoWritePolicyApiTest {
                 .andExpect(jsonPath("$.items[0].id").value(id));
         mockMvc.perform(get(MATERIAL, id)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("스프링 가이드"));
+    }
+
+    @Test
+    @DisplayName("자료 등록 세션에서 수정하고 삭제하면 해당 자료 권한만 사라진다.")
+    void allowsMaterialOwnerCrudAndReflectsDeletion() throws Exception {
+        var first = createMaterial(null);
+        var session = first.session();
+        assertPolicy(session, List.of(), first.id());
+        var second = createMaterial(session);
+        assertPolicy(session, List.of(), first.id(), second.id());
+
+        mockMvc.perform(updateMaterial(first.id()).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("수정한 자료"));
+        mockMvc.perform(delete(MATERIAL, first.id()).session(session)).andExpect(status().isNoContent());
+        assertPolicy(session, List.of(), second.id());
+        assertThat(materials.existsById(first.id())).isFalse();
+        forbidden(delete(MATERIAL, first.id()).session(session));
+    }
+
+    @Test
+    @DisplayName("자료 등록 검증에 실패하면 세션을 만들지 않는다.")
+    void invalidMaterialDoesNotStartSession() throws Exception {
+        var result = mockMvc.perform(post(MATERIALS).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andReturn();
+        assertThat(result.getRequest().getSession(false)).isNull();
+        assertThat(materials.count()).isZero();
+    }
+
+    @Test
+    @DisplayName("다른 세션과 무세션 요청은 자료를 수정하거나 삭제할 수 없다.")
+    void isolatesMaterialOwnershipBySession() throws Exception {
+        var first = createMaterial(null);
+        var other = createMaterial(null);
+        assertPolicy(first.session(), List.of(), first.id());
+        assertPolicy(other.session(), List.of(), other.id());
+        forbidden(updateMaterial(first.id()).session(other.session()));
+        forbidden(delete(MATERIAL, first.id()).session(other.session()));
+        assertThat(forbidden(updateMaterial(first.id()))).isNull();
+        assertThat(forbidden(delete(MATERIAL, first.id()))).isNull();
+        assertThat(materials.findById(first.id()).orElseThrow().getTitle()).isEqualTo("새 자료");
+    }
+
+    @Test
+    @DisplayName("자료 소유자만 여러 질문에서 해당 자료의 연결과 자료를 함께 삭제할 수 있다.")
+    void deletesOnlyOwnedMaterialAndItsLinks() throws Exception {
+        var owner = createMaterial(null);
+        var first = createQuestion(null);
+        var second = createQuestion(owner.session());
+        long sample = saveMaterial();
+        var other = createMaterial(first.session());
+        forbidden(put(LINK, first.id(), owner.id()).session(owner.session()));
+        mockMvc.perform(put(LINK, first.id(), owner.id()).session(first.session())).andExpect(status().isNoContent());
+        forbidden(delete(LINK, first.id(), owner.id()).session(owner.session()));
+        links.linkMaterial(second.id(), owner.id());
+        links.linkMaterial(first.id(), sample);
+        links.linkMaterial(second.id(), other.id());
+
+        forbidden(delete(MATERIAL, owner.id()).session(first.session()));
+        assertThat(materials.existsById(owner.id())).isTrue();
+        assertThat(links.getMaterials(first.id())).extracting(LearningMaterialResponse::id)
+                .containsExactly(owner.id(), sample);
+        assertThat(links.getMaterials(second.id())).extracting(LearningMaterialResponse::id)
+                .containsExactly(owner.id(), other.id());
+
+        mockMvc.perform(delete(MATERIAL, owner.id()).session(owner.session())).andExpect(status().isNoContent());
+        assertPolicy(owner.session(), List.of(second.id()));
+        assertPolicy(first.session(), List.of(first.id()), other.id());
+        assertThat(materials.existsById(owner.id())).isFalse();
+        assertThat(links.getMaterials(first.id())).extracting(LearningMaterialResponse::id).containsExactly(sample);
+        assertThat(links.getMaterials(second.id())).extracting(LearningMaterialResponse::id).containsExactly(other.id());
+    }
+
+    @Test
+    @DisplayName("자료 삭제가 커밋 시 실패하면 질문 연결을 롤백하고 세션 권한을 유지한다.")
+    void rollsBackLinksAndKeepsOwnershipOnDeleteFailure() throws Exception {
+        var owner = createMaterial(null);
+        var question = createQuestion(null);
+        links.linkMaterial(question.id(), owner.id());
+        jdbc.execute("create table delete_guard (material_id bigint references learning_materials(id))");
+        try {
+            jdbc.update("insert into delete_guard values (?)", owner.id());
+            assertThatThrownBy(() -> mockMvc.perform(delete(MATERIAL, owner.id()).session(owner.session())))
+                    .hasRootCauseInstanceOf(SQLIntegrityConstraintViolationException.class);
+            assertThat(materials.existsById(owner.id())).isTrue();
+            assertThat(links.getMaterials(question.id())).extracting(LearningMaterialResponse::id).containsExactly(owner.id());
+            assertPolicy(owner.session(), List.of(), owner.id());
+        } finally {
+            jdbc.execute("drop table delete_guard");
+        }
     }
 
     @Test
@@ -260,7 +360,7 @@ class DemoWritePolicyApiTest {
         }
     }
 
-    private void assertEditableQuestions(MockHttpSession session, Long... ids) throws Exception {
+    private void assertPolicy(MockHttpSession session, List<Long> questionIds, Long... materialIds) throws Exception {
         var request = get(WRITE_POLICY);
         if (session != null) {
             request.session(session);
@@ -270,7 +370,11 @@ class DemoWritePolicyApiTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
                 .andExpect(jsonPath("$.enabled").value(true))
                 .andExpect(jsonPath("$.editableQuestionIds").isArray())
-                .andExpect(jsonPath("$.editableQuestionIds").value(arrayContainingInAnyOrder(ids), Long[].class))
+                .andExpect(jsonPath("$.editableQuestionIds").value(
+                        arrayContainingInAnyOrder(questionIds.toArray(Long[]::new)), Long[].class))
+                .andExpect(jsonPath("$.editableLearningMaterialIds").isArray())
+                .andExpect(jsonPath("$.editableLearningMaterialIds").value(
+                        arrayContainingInAnyOrder(materialIds), Long[].class))
                 .andReturn();
         assertThat(result.getRequest().getSession(false)).isSameAs(session);
     }
@@ -284,8 +388,16 @@ class DemoWritePolicyApiTest {
         return createQuestion(session).id();
     }
 
-    private CreatedQuestion createQuestion(MockHttpSession session) throws Exception {
-        var request = post(QUESTIONS).contentType(MediaType.APPLICATION_JSON).content(CREATE);
+    private CreatedResource createQuestion(MockHttpSession session) throws Exception {
+        return create(QUESTIONS, CREATE, session);
+    }
+
+    private CreatedResource createMaterial(MockHttpSession session) throws Exception {
+        return create(MATERIALS, CREATE_MATERIAL, session);
+    }
+
+    private CreatedResource create(String path, String body, MockHttpSession session) throws Exception {
+        var request = post(path).contentType(MediaType.APPLICATION_JSON).content(body);
         if (session != null) {
             request.session(session);
         }
@@ -294,10 +406,18 @@ class DemoWritePolicyApiTest {
                 .andExpect(jsonPath("$.id").isNumber())
                 .andReturn();
         long id = objectMapper.readTree(result.getResponse().getContentAsString()).get("id").longValue();
-        return new CreatedQuestion(id, (MockHttpSession) result.getRequest().getSession(false));
+        var createdSession = (MockHttpSession) result.getRequest().getSession(false);
+        assertThat(createdSession).isNotNull();
+        return new CreatedResource(id, createdSession);
     }
 
-    private record CreatedQuestion(long id, MockHttpSession session) {
+    private record CreatedResource(long id, MockHttpSession session) {
+    }
+
+    private MockHttpServletRequestBuilder updateMaterial(long id) {
+        return patch(MATERIAL, id).contentType(MediaType.APPLICATION_JSON).content("""
+                {"title":"수정한 자료","type":"BOOK"}
+                """);
     }
 
     private MockHttpServletRequestBuilder update(long id) {
