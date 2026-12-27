@@ -3,6 +3,7 @@ import { apiRequest } from '../../lib/api';
 export interface DemoWritePolicy {
   enabled: boolean;
   editableQuestionIds: number[];
+  editableLearningMaterialIds: number[];
 }
 
 function isDemoWritePolicy(data: unknown): data is DemoWritePolicy {
@@ -14,7 +15,11 @@ function isDemoWritePolicy(data: unknown): data is DemoWritePolicy {
   return (
     typeof candidate.enabled === 'boolean' &&
     Array.isArray(candidate.editableQuestionIds) &&
-    candidate.editableQuestionIds.every((id) => typeof id === 'number' && Number.isInteger(id))
+    candidate.editableQuestionIds.every((id) => typeof id === 'number' && Number.isInteger(id)) &&
+    Array.isArray(candidate.editableLearningMaterialIds) &&
+    candidate.editableLearningMaterialIds.every(
+      (id) => typeof id === 'number' && Number.isInteger(id)
+    )
   );
 }
 

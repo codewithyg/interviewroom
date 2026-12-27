@@ -23,12 +23,13 @@ export const LearningMaterialEditPage: React.FC = () => {
   const {
     isLoading: isPolicyLoading,
     isError: isPolicyError,
-    canManageLearningMaterials,
+    canEditLearningMaterial,
     refreshPolicy,
   } = useDemoWritePolicy();
 
   const materialId = Number(id);
   const isValidId = Number.isInteger(materialId) && materialId > 0;
+  const canEdit = isValidId && canEditLearningMaterial(materialId);
   const [material, setMaterial] = useState<LearningMaterial | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<unknown>(null);
@@ -69,14 +70,14 @@ export const LearningMaterialEditPage: React.FC = () => {
   }, [isValidId, materialId]);
 
   useEffect(() => {
-    if (!canManageLearningMaterials) {
+    if (!canEdit) {
       return;
     }
     void fetchMaterial();
     return () => {
       abortControllerRef.current?.abort();
     };
-  }, [canManageLearningMaterials, fetchMaterial]);
+  }, [canEdit, fetchMaterial]);
 
   const handleSubmit = async (data: LearningMaterialUpdateRequest) => {
     setIsSubmitting(true);
@@ -140,11 +141,11 @@ export const LearningMaterialEditPage: React.FC = () => {
     );
   }
 
-  if (!canManageLearningMaterials) {
+  if (!canEdit) {
     return (
       <WritePolicyNotice
         title="학습 자료 수정 권한이 없습니다"
-        description="데모 환경에서는 학습 자료를 수정할 수 없습니다."
+        description="현재 세션에서는 이 학습 자료를 수정할 수 없습니다."
         backTo={`/learning-materials/${materialId}`}
         backLabel="학습 자료 상세로 돌아가기"
       />

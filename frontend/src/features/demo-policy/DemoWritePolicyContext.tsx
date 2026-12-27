@@ -18,7 +18,7 @@ interface DemoWritePolicyContextValue {
   isError: boolean;
   isPolicyEnabled: boolean;
   canEditQuestion: (questionId: number) => boolean;
-  canManageLearningMaterials: boolean;
+  canEditLearningMaterial: (materialId: number) => boolean;
   refreshPolicy: () => Promise<void>;
 }
 
@@ -104,7 +104,25 @@ export const DemoWritePolicyProvider: React.FC<{ children: React.ReactNode }> = 
     [status, policy, editableQuestionIdSet]
   );
 
-  const canManageLearningMaterials = status === 'ready' && policy !== null && !policy.enabled;
+  const editableLearningMaterialIdSet = useMemo(() => {
+    if (status !== 'ready' || !policy || !policy.enabled) {
+      return null;
+    }
+    return new Set(policy.editableLearningMaterialIds);
+  }, [status, policy]);
+
+  const canEditLearningMaterial = useCallback(
+    (materialId: number): boolean => {
+      if (status !== 'ready' || !policy) {
+        return false;
+      }
+      if (!policy.enabled) {
+        return true;
+      }
+      return editableLearningMaterialIdSet?.has(materialId) ?? false;
+    },
+    [status, policy, editableLearningMaterialIdSet]
+  );
 
   const value = useMemo<DemoWritePolicyContextValue>(
     () => ({
@@ -114,10 +132,10 @@ export const DemoWritePolicyProvider: React.FC<{ children: React.ReactNode }> = 
       isError: status === 'error',
       isPolicyEnabled: status === 'ready' && policy?.enabled === true,
       canEditQuestion,
-      canManageLearningMaterials,
+      canEditLearningMaterial,
       refreshPolicy,
     }),
-    [status, policy, canEditQuestion, canManageLearningMaterials, refreshPolicy]
+    [status, policy, canEditQuestion, canEditLearningMaterial, refreshPolicy]
   );
 
   return (

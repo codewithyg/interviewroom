@@ -35,7 +35,7 @@ interface QuestionLearningMaterialsSectionProps {
 export const QuestionLearningMaterialsSection: React.FC<QuestionLearningMaterialsSectionProps> = ({
   questionId,
 }) => {
-  const { canEditQuestion, canManageLearningMaterials, refreshPolicy } = useDemoWritePolicy();
+  const { canEditQuestion, refreshPolicy } = useDemoWritePolicy();
   const canEditLinks = canEditQuestion(questionId);
   const [linkedMaterials, setLinkedMaterials] = useState<LearningMaterial[]>([]);
   const [candidatePageData, setCandidatePageData] = useState<LearningMaterialPageResponse | null>(null);
@@ -253,7 +253,7 @@ export const QuestionLearningMaterialsSection: React.FC<QuestionLearningMaterial
           </span>
         </div>
 
-        {canManageLearningMaterials && (
+        {canEditLinks && (
           <Link
             to="/learning-materials/new"
             className="inline-flex items-center gap-1 text-xs text-indigo-400 hover:text-indigo-300 transition-colors"
@@ -350,14 +350,12 @@ export const QuestionLearningMaterialsSection: React.FC<QuestionLearningMaterial
             {candidateTotalElements === 0 ? (
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-zinc-400">
                 <span>등록된 학습 자료가 없습니다.</span>
-                {canManageLearningMaterials && (
-                  <Link
-                    to="/learning-materials/new"
-                    className="inline-flex items-center gap-1 text-indigo-400 hover:text-indigo-300 font-medium"
-                  >
-                    <span>학습 자료 등록하러 가기 &rarr;</span>
-                  </Link>
-                )}
+                <Link
+                  to="/learning-materials/new"
+                  className="inline-flex items-center gap-1 text-indigo-400 hover:text-indigo-300 font-medium"
+                >
+                  <span>학습 자료 등록하러 가기 &rarr;</span>
+                </Link>
               </div>
             ) : isMaxReached ? (
               <p className="text-xs text-zinc-500">
@@ -389,14 +387,12 @@ export const QuestionLearningMaterialsSection: React.FC<QuestionLearningMaterial
                         ? '현재 페이지의 학습 자료가 모두 이미 이 질문에 연결되어 있습니다. 다른 페이지에서 선택해 주세요.'
                         : '등록된 모든 학습 자료가 이미 이 질문에 연결되어 있습니다.'}
                     </span>
-                    {canManageLearningMaterials && (
-                      <Link
-                        to="/learning-materials/new"
-                        className="inline-flex items-center gap-1 text-indigo-400 hover:text-indigo-300 font-medium shrink-0"
-                      >
-                        <span>새 학습 자료 등록 &rarr;</span>
-                      </Link>
-                    )}
+                    <Link
+                      to="/learning-materials/new"
+                      className="inline-flex items-center gap-1 text-indigo-400 hover:text-indigo-300 font-medium shrink-0"
+                    >
+                      <span>새 학습 자료 등록 &rarr;</span>
+                    </Link>
                   </div>
                 ) : (
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">

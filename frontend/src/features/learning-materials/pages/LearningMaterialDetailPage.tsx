@@ -15,7 +15,7 @@ export const LearningMaterialDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const { canManageLearningMaterials, refreshPolicy } = useDemoWritePolicy();
+  const { canEditLearningMaterial, refreshPolicy } = useDemoWritePolicy();
   const rawFrom = (location.state as { from?: unknown } | null)?.from;
   const returnTo =
     typeof rawFrom === 'string' && rawFrom.startsWith('/learning-materials')
@@ -77,6 +77,7 @@ export const LearningMaterialDetailPage: React.FC = () => {
     setActionError(null);
     try {
       await deleteLearningMaterialApi(materialId);
+      await refreshPolicy();
       navigate(returnTo, { replace: true });
     } catch (err) {
       if (isForbiddenError(err)) {
@@ -220,7 +221,7 @@ export const LearningMaterialDetailPage: React.FC = () => {
         </div>
 
         {/* Action Buttons */}
-        {canManageLearningMaterials && (
+        {canEditLearningMaterial(material.id) && (
           <div className="flex items-center justify-end space-x-3 pt-6 border-t border-zinc-800/60">
             <button
               type="button"
