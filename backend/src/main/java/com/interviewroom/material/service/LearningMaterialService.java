@@ -71,11 +71,9 @@ public class LearningMaterialService {
     }
 
     @Transactional
-    public void deleteMaterial(Long materialId, boolean unlinkFromQuestions) {
+    public void deleteMaterial(Long materialId) {
         LearningMaterial material = findMaterialForUpdate(materialId);
-        if (unlinkFromQuestions) {
-            linkRepository.deleteLinksByMaterialId(materialId);
-        } else if (linkRepository.existsByMaterialId(materialId)) {
+        if (linkRepository.existsByMaterialId(materialId)) {
             throw new LearningMaterialConflictException("질문에 연결된 학습 자료입니다. 연결을 먼저 해제해주세요.");
         }
         materialRepository.delete(material);
