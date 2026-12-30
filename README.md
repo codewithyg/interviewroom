@@ -8,7 +8,7 @@
 
 | 메인 화면 | 질문 목록 | 질문 등록 |
 | :---: | :---: | :---: |
-| ![메인 화면](docs/images/main.png) | ![질문 목록](docs/images/question_list.png) | ![질문 등록](docs/images/question-create.png) |
+| ![메인 화면](docs/images/main.png) | ![질문 목록](docs/images/question_list.png) | ![질문 등록](docs/images/question-detail.png) |
 
 ## 구현 범위
 
