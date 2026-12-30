@@ -1,6 +1,6 @@
-import React, { useEffect, useRef } from 'react';
-import { Link, NavLink, useMatch } from 'react-router-dom';
-import { LayoutDashboard, FileText, PlusCircle, BookOpen, Terminal, X } from 'lucide-react';
+import React, { useEffect, useRef } from "react";
+import { Link, NavLink, useMatch } from "react-router-dom";
+import { LayoutDashboard, FileText, PlusCircle, BookOpen, X } from "lucide-react";
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -12,7 +12,7 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ id, isOpen, onClose }) => {
-  const isNewQuestionPage = Boolean(useMatch({ path: '/questions/new', end: true }));
+  const isNewQuestionPage = Boolean(useMatch({ path: "/questions/new", end: true }));
   const sidebarRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -26,7 +26,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, isOpen, onClose }) => {
     });
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Tab') {
+      if (event.key !== "Tab") {
         return;
       }
 
@@ -35,9 +35,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, isOpen, onClose }) => {
         return;
       }
 
-      const focusable = Array.from(
-        container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      );
+      const focusable = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
       if (focusable.length === 0) {
         return;
       }
@@ -59,29 +57,31 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, isOpen, onClose }) => {
       }
     };
 
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
       cancelAnimationFrame(frameId);
-      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener("keydown", handleKeyDown);
     };
   }, [isOpen]);
 
   const menuItems = [
-    { path: '/', name: '대시보드', icon: LayoutDashboard },
-    { path: '/questions', name: '질문 목록', icon: FileText },
-    { path: '/questions/new', name: '질문 등록', icon: PlusCircle },
-    { path: '/learning-materials', name: '학습 자료', icon: BookOpen },
+    { path: "/", name: "대시보드", icon: LayoutDashboard },
+    { path: "/questions", name: "질문 목록", icon: FileText },
+    { path: "/questions/new", name: "질문 등록", icon: PlusCircle },
+    { path: "/learning-materials", name: "학습 자료", icon: BookOpen },
   ];
 
   return (
     <aside
       ref={sidebarRef}
       id={id}
-      role={isOpen ? 'dialog' : undefined}
+      role={isOpen ? "dialog" : undefined}
       aria-modal={isOpen ? true : undefined}
-      aria-label={isOpen ? '내비게이션 메뉴' : undefined}
+      aria-label={isOpen ? "내비게이션 메뉴" : undefined}
       className={`fixed inset-y-0 left-0 z-50 w-64 max-w-[80vw] bg-zinc-950 border-r border-zinc-800 flex flex-col h-screen transition-transform duration-200 ease-out md:sticky md:top-0 md:inset-auto md:z-auto md:max-w-none md:translate-x-0 md:visible md:pointer-events-auto md:transition-none shrink-0 ${
-        isOpen ? 'translate-x-0 visible pointer-events-auto' : '-translate-x-full invisible pointer-events-none'
+        isOpen
+          ? "translate-x-0 visible pointer-events-auto"
+          : "-translate-x-full invisible pointer-events-none"
       }`}
     >
       {/* Brand Logo / Title */}
@@ -91,7 +91,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, isOpen, onClose }) => {
           onClick={onClose}
           className="flex items-center space-x-3 rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
         >
-          <Terminal className="w-5 h-5 text-indigo-400 shrink-0" />
+          <img
+            src="/interviewroom-logo.png"
+            alt=""
+            width={28}
+            height={28}
+            className="h-7 w-7 shrink-0 rounded-sm object-contain"
+          />
           <span className="font-bold text-lg tracking-tight text-zinc-100 font-mono">
             INTERVIEW<span className="text-indigo-400">ROOM</span>
           </span>
@@ -120,11 +126,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, isOpen, onClose }) => {
               className={({ isActive }) =>
                 `flex items-center space-x-3 px-3 py-2 rounded-md text-sm font-medium transition-all duration-150 border ${
                   isActive
-                    ? 'bg-indigo-950/40 text-indigo-300 border-indigo-500/30'
-                    : 'text-zinc-400 border-transparent hover:bg-zinc-900 hover:text-zinc-200'
+                    ? "bg-indigo-950/40 text-indigo-300 border-indigo-500/30"
+                    : "text-zinc-400 border-transparent hover:bg-zinc-900 hover:text-zinc-200"
                 }`
               }
-              end={item.path === '/' || (item.path === '/questions' && isNewQuestionPage)}
+              end={item.path === "/" || (item.path === "/questions" && isNewQuestionPage)}
             >
               <Icon className="w-4 h-4 shrink-0" />
               <span>{item.name}</span>
@@ -135,4 +141,3 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, isOpen, onClose }) => {
     </aside>
   );
 };
-
