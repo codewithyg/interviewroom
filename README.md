@@ -1,10 +1,10 @@
 # InterviewRoom
 
-개발자 면접의 예상 질문과 실제 질문을 기록하고, 답변/복습 상태/학습 자료를 관리하는 웹 애플리케이션입니다. V1~V4 범위로 1차 구현과 데모 배포 검증을 마쳤습니다.
+개발자 면접의 예상 질문과 실제 질문을 기록하고, 답변/복습 상태/학습 자료를 관리하는 웹 애플리케이션입니다. V1~V4 범위로 1차 구현과 AWS Lightsail 데모 이전을 마쳤습니다.
 
 - **구분 / 기간**: 개인 프로젝트 (2026.06 ~ 2026.12)
 - **데모**: https://interviewroom-demo.codewithyg.dev/ (한국 IP, 로그인 없이 체험 가능)
-- **역할**: 백엔드 설계/구현/테스트 및 홈서버 배포 (프론트엔드 UI 구성에 Google Antigravity 활용)
+- **역할**: 백엔드 설계/구현/테스트 및 데모 배포/운영 (Proxmox 홈서버 → AWS Lightsail 이전 / 프론트엔드 UI 구성에 Google Antigravity 활용)
 
 | 메인 화면 | 질문 목록 | 질문 등록 |
 | :---: | :---: | :---: |
@@ -45,35 +45,57 @@ V5(회원/인증)와 V6(AI 면접 연습)는 당장 늘리지 않고 V1~V4 범�
 ![Nginx](https://img.shields.io/badge/Nginx-009639?style=for-the-badge&logo=nginx&logoColor=FFFFFF)
 ![Cloudflare Tunnel](https://img.shields.io/badge/Cloudflare_Tunnel-404041?style=for-the-badge&logo=cloudflare&logoColor=C45400)
 
+<sub>AWS Lightsail (`ap-southeast-2`, 시드니) | Ubuntu 24.04 LTS | systemd</sub>
+
 ## 시스템 구조 및 데모 운영
 
-홈서버 Proxmox의 전용 VM에서 Docker Compose로 Nginx, Spring Boot, MySQL을 띄우고, Cloudflare Tunnel로 외부 HTTPS 요청을 받습니다.
+초기에는 홈서버 Proxmox VM에서 운영했으나, 24시간 운영과 소음 부담을 줄이기 위해 **AWS Lightsail(Sydney, `ap-southeast-2`)** 인스턴스로 이전했습니다. Docker Compose로 Nginx, Spring Boot, MySQL, `cloudflared`를 띄우고, Cloudflare Tunnel로 외부 HTTPS 요청을 받습니다.
 
 ```mermaid
 flowchart LR
     User["브라우저"] -->|HTTPS| CF["Cloudflare"]
-    subgraph VM["Proxmox 데모 VM"]
-        CFD["cloudflared"]
+    subgraph LS["AWS Lightsail (ap-southeast-2)<br/>Ubuntu 24.04 LTS · 2 GB RAM + 2 GB Swap"]
+        CFD["cloudflared<br/>(HTTP/2)"]
         NGX["Nginx"]
         FE["React 정적 파일"]
         BE["Spring Boot API"]
-        DB[("MySQL")]
+        DB[("MySQL 8.4")]
         JOB["systemd 정리 작업<br/>(매일 04:00 KST)"]
     end
 
-    CF -->|Tunnel| CFD
-    CFD --> NGX
+    CF -->|Outbound Tunnel| CFD
+    CFD -->|demo_tunnel_origin| NGX
     NGX --> FE
     NGX -->|/api/v1| BE
-    BE --> DB
-    JOB -.->|만료 데이터 삭제| DB
+    BE -->|db internal| DB
+    JOB -.->|docker exec -i<br/>만료 데이터 삭제| DB
 ```
+
+- **인스턴스 사양**: General purpose(Dual-stack), 2 vCPU / 2 GB RAM / 60 GB SSD / 1.5 TB 전송량 + 2 GB `/swapfile` (`vm.swappiness=10`)
+- **네트워크 분리 및 방화벽**: 고정 IP 미사용, 인바운드 HTTP(80)/HTTPS(443)/8080/3306 미개방, SSH IPv6 `::/0` 해제 및 IPv4 최소 허용 / Docker 내부 네트워크(`db`, `app`, `demo_tunnel_origin`)는 `internal: true`로 격리하고 `cloudflared`만 외부 송신(`demo_tunnel_egress`) 허용
+- **기본 샘플 데이터**: 질문 12건(`id` 101–112), 학습 자료 11건(`id` 201–211), 연결 12건
 
 공개 데모는 로그인 없이 체험할 수 있도록 아래 기준으로 운영하고 있습니다.
 
 - **접속 범위**: 한국 IP에서만 접근 허용
 - **쓰기 보호**: 수정/삭제는 해당 리소스 소유 세션, 질문/자료 연결/해제는 질문 소유 세션 기준 / 등록 API 요청 제한, HTTPS 쿠키, 다른 출처의 등록 요청 거절
-- **데이터 정리**: 매일 04:00 KST에 실행하도록 설정해 등록 후 24시간이 지난 체험 질문/자료와 연결만 삭제하고, 기본 샘플 데이터는 유지
+- **데이터 정리**: 매일 04:00 KST(`Asia/Seoul`, `Persistent=true`)에 실행하도록 설정해 등록 후 24시간(`UTC` 세션 기준)이 지난 체험 질문/자료와 연결만 삭제하고, 기본 샘플 데이터는 유지
+
+### 리소스 제한 및 DB 계정 분리
+
+2 GB RAM 환경에서 OS/Docker 데몬 여유 메모리를 남기기 위해 4개 컨테이너의 `mem_limit` 합계를 `1,600m`으로 맞췄습니다.
+
+| 서비스 | `mem_limit` | 주요 설정 |
+| --- | ---: | --- |
+| `api` | `896m` | `JAVA_TOOL_OPTIONS="-Xms192m -Xmx512m -XX:MaxMetaspaceSize=160m"` |
+| `mysql` (`8.4`) | `512m` | `--innodb-buffer-pool-size=128M`, `--innodb-log-buffer-size=8M`, `--performance-schema=OFF`, `--max-connections=40`, `--mysqlx=OFF` |
+| `web` | `96m` | Nginx 정적 파일 서빙 및 `/api/v1` 프록시 |
+| `cloudflared` | `96m` | `--protocol http2` 기반 터널 유지 |
+
+DB 비밀번호와 터널 토큰은 환경 변수 대신 Docker Secrets(`/run/secrets/...`)로 주입하고, DB 계정은 용도별로 분리했습니다.
+
+- **`interviewroom_app`@`172.30.80.0/24`**: `interviewroom_demo` DB 대상 DML(`SELECT`, `INSERT`, `UPDATE`, `DELETE`) 전용
+- **`interviewroom_cleanup`@`localhost`**: Unix 소켓(`protocol=socket`) 전용, `interviewroom_demo.interview_questions` 테이블의 `SELECT`, `DELETE` 권한만 부여
 
 ## 개발하면서 신경 쓴 부분
 
@@ -125,12 +147,21 @@ LIMIT 10 OFFSET 0;
 
 - **수동 삭제**: 소유 세션을 먼저 검증한 뒤, 질문에 연결된 상태라면 삭제를 차단하고 마지막 연결이 해제된 경우에만 삭제를 허용합니다.
 - **자동 정리**: 매일 04:00 KST에 실행되도록 설정한 정리 스크립트가 만료된 체험 자료와 해당 연결을 같은 MySQL InnoDB 트랜잭션(`FOR UPDATE` 행 잠금 → 연결 삭제 → 자료 삭제 → `COMMIT`)에서 제거합니다. 삭제 기준이 자료 ID와 만료 여부(샘플 제외)이므로, 샘플 질문이나 아직 만료되지 않은 타 세션 질문에 연결된 경우에도 연결만 함께 제거되고 질문 본문과 기본 샘플 데이터는 보존됩니다. 질문 정리는 스크립트 앞부분의 별도 MySQL 호출에서 처리합니다.
+- **Lightsail 이전 시 실행 방식 개선**: 학습 자료 정리 단계에서 매번 임시 `mysql:8.4` 컨테이너(`docker run --rm`)를 새로 띄우던 방식을 실행 중인 `mysql` 컨테이너에 `docker exec -i`로 직접 실행하도록 바꿔, 2 GB 메모리 환경의 일시적 부하를 줄였습니다. 내부 TCP 접속 시 `interviewroom-demo-db` 네트워크의 컨테이너 IP를 조회해 `'interviewroom_app'@'172.30.80.0/24'` 권한 대역과 맞췄으며, 기본 질문(12건)/학습 자료(11건) 건수가 일치하지 않으면 즉시 중단하는 안전 가드를 유지했습니다.
 
 삭제 요청별 응답은 아래와 같이 검증했습니다.
 
 - 다른 세션이 등록한 자료 삭제: `403 Forbidden`
 - 내 자료가 질문에 연결된 상태에서 삭제: `409 Conflict`
 - 연결 해제 후 내 자료 삭제: `204 No Content`
+
+## 배포 이전 트러블슈팅
+
+AWS Lightsail 이전 과정에서 발생한 주요 문제와 조치 내역입니다.
+
+- **질문 등록(`201`) 직후 `404` 발생**: 파일 확인용으로 켜 둔 기존 홈서버 VM이 같은 Cloudflare Tunnel 토큰으로 동시 연결되어, 저장 요청은 Lightsail로 가고 직후 조회 요청은 기존 VM으로 분산됐습니다. 기존 VM의 Docker 스택과 타이머를 중지해 활성 커넥터를 단일화한 뒤 해결했습니다.
+- **초기 기동 시 `missing table [interview_questions]`**: MySQL 초기화 스크립트(`10-create-app-user.sh`)가 계정 생성과 DML 권한만 처리하고 테이블은 만들지 않아 Hibernate 스키마 검증(`validate`)이 실패했습니다. `00-schema.sql`과 `10-seed.sql`을 적용한 뒤 `api`를 재시작해 해결했습니다.
+- **`interviewroom_cleanup` 권한 부여 시 `ERROR 1146`**: DB 전체 와일드카드(`interviewroom\_demo.*`)에서 쓰던 백슬래시 이스케이프(`\_`)를 테이블 단위 `GRANT`에 그대로 사용해 `\`가 포함된 DB명으로 해석됐습니다. 이스케이프 없는 `interviewroom_demo.interview_questions`로 수정해 해결했습니다.
 
 ## 테스트 및 확인
 
@@ -139,11 +170,12 @@ LIMIT 10 OFFSET 0;
   - H2 기반 JPA 리포지토리 테스트: QueryDSL 동적 검색, 동률 정렬, 빈 결과, 마지막 페이지 초과 요청
   - 컨트롤러 테스트: 서비스 의존성을 모킹한 요청/응답 검증
 - **프론트엔드 확인**: 프로덕션 빌드(`npm run build`) 확인
-- **정리 스크립트 확인**: SQL 확인 및 `--check` 대상 조회 완료 (조회된 만료 체험 자료는 연결 0건으로, 연결된 만료 자료의 제거 동작은 SQL 기준으로 확인)
+- **정리 스크립트 및 타이머 확인 (Lightsail, 2026-12-31)**: `interviewroom_cleanup@localhost` 최소 권한 부여, `docker exec -i` 전환 스크립트의 `--check` 통과, `systemd` 타이머(`04:00 KST`) 등록 및 `interviewroom-demo-cleanup.service` 수동 1회 실행 확인 (연결된 만료 자료 제거 동작 자체는 SQL 기준으로 확인)
 - **수동 확인**
   - 질문/학습 자료 목록 직접 진입 시 `GET /api/v1/questions` 전체 조회 미발생 (배포 당시 기준)
   - 한국 IP 외부 접속, 세션별 쓰기 권한, 등록 API 요청 제한, HTTPS 쿠키 확인 (배포 당시 기준)
   - 다른 출처(`Origin: https://example.org`)의 질문 등록 요청 거절(`403 Forbidden`) 확인 (2026-12-30 확인)
+  - Lightsail 이전 후 터널 연결 및 중복 커넥터 정리 확인 (2026-12-31 확인)
 
 ## 프로젝트 구조 및 실행
 
@@ -161,7 +193,7 @@ interviewroom/
   - 백엔드 테스트: `backend/`에서 `./gradlew test`
   - 프론트엔드 빌드: `frontend/`에서 `npm run build`
 
-`docker-compose` 설정과 04:00 KST 정리 스크립트는 아직 저장소에 포함하지 않았습니다.
+`compose.yaml`, SQL 초기화 파일, 04:00 KST 정리 스크립트는 아직 저장소에 포함하지 않았습니다.
 
 ## 회고 및 남은 정리
 
@@ -169,4 +201,4 @@ interviewroom/
 
 - **삭제 규칙이 나뉘어 있음**: 수동 삭제는 Spring Boot에서 처리하고, 만료 정리는 `systemd` 작업이 MySQL에 직접 접근해 삭제합니다(질문 정리와 자료/연결 정리도 별도 MySQL 호출로 분리). 스키마나 연관관계가 바뀔 때 양쪽을 함께 수정해야 하는 구조라 추후 주의가 필요합니다.
 - **대량 검색 시 인덱스 한계**: `EXPLAIN` 확인 결과 소규모 데이터에서는 문제가 없지만, `LOWER(...) LIKE '%키워드%'` 조건 때문에 데이터가 커지면 풀 스캔과 `filesort` 비용이 늘어납니다. 규모가 커질 경우 `(category, created_at, id)` 복합 인덱스 검토나 `FULLTEXT` 인덱스(ngram 등) 전환이 필요합니다.
-- **남은 작업**: 정리 작업의 MySQL 소켓 접속 오류 점검, 모바일 레이아웃/사이드바/열 정렬/로고/파비콘 등 UI 세부 수정, PR 단위 CI 추가, 저장소에 빠진 배포 설정 템플릿 정리
+- **남은 작업**: 모바일 레이아웃/사이드바/열 정렬/로고/파비콘 등 UI 세부 수정, PR 단위 CI 추가, 저장소에 빠진 배포 설정 템플릿 정리
